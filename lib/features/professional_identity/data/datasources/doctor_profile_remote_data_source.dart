@@ -2,12 +2,14 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/api/api_client.dart';
 import '../../../../core/constants/api_endpoints.dart';
+import '../models/doctor_affiliation_model.dart';
 import '../models/doctor_experience_model.dart';
 import '../models/doctor_profile_create_model.dart';
 import '../models/doctor_profile_response_model.dart';
 import '../models/doctor_profile_update_model.dart';
 import '../models/doctor_qualification_model.dart';
 import '../models/doctor_registration_model.dart';
+import '../models/professional_status_model.dart';
 
 /// Remote data source for doctor profile endpoints.
 ///
@@ -86,6 +88,36 @@ abstract class DoctorProfileRemoteDataSource {
   ///
   /// Path: `DELETE /api/v1/doctors/profile/me/experiences/{id}/` (204).
   Future<void> deleteExperience(String experienceId);
+
+  /// Lists the caller's hospital affiliations.
+  ///
+  /// Path: `GET /api/v1/doctors/profile/me/affiliations/`.
+  Future<List<DoctorAffiliationModel>> listAffiliations();
+
+  /// Adds a hospital affiliation.
+  ///
+  /// Path: `POST /api/v1/doctors/profile/me/affiliations/`.
+  Future<DoctorAffiliationModel> addAffiliation(DoctorAffiliationModel request);
+
+  /// Deletes a hospital affiliation.
+  ///
+  /// Path: `DELETE /api/v1/doctors/profile/me/affiliations/{id}/` (204).
+  Future<void> deleteAffiliation(String affiliationId);
+
+  /// Reads professional status.
+  ///
+  /// Path: `GET /api/v1/doctors/profile/me/status/`.
+  Future<ProfessionalStatusModel> getStatus();
+
+  /// Updates professional status.
+  ///
+  /// Path: `PUT /api/v1/doctors/profile/me/status/`.
+  Future<ProfessionalStatusModel> updateStatus(ProfessionalStatusModel request);
+
+  /// Reads verification status.
+  ///
+  /// Path: `GET /api/v1/doctors/profile/me/verification/`.
+  Future<Map<String, dynamic>> getVerificationStatus();
 }
 
 class DoctorProfileRemoteDataSourceImpl
@@ -156,7 +188,12 @@ class DoctorProfileRemoteDataSourceImpl
       data: formData,
     );
     if (data is Map) {
-      return data['photo_file_id'] as String?;
+      return (data['file_id'] ??
+              data['photo_file_id'] ??
+              data['id'] ??
+              data['photo_url'] ??
+              data['url'])
+          ?.toString();
     }
     return null;
   }
@@ -246,5 +283,62 @@ class DoctorProfileRemoteDataSourceImpl
   @override
   Future<void> deleteExperience(String experienceId) async {
     await apiClient.delete(ApiEndpoints.doctorExperienceById(experienceId));
+  }
+
+  @override
+  Future<List<DoctorAffiliationModel>> listAffiliations() async {
+    final data = await apiClient.get(ApiEndpoints.doctorAffiliations);
+    return (data as List? ?? const [])
+        .map(
+          (e) => DoctorAffiliationModel.fromJson(
+            (e as Map).cast<String, dynamic>(),
+          ),
+        )
+        .toList();
+  }
+
+  @override
+  Future<DoctorAffiliationModel> addAffiliation(
+    DoctorAffiliationModel request,
+  ) async {
+    final data = await apiClient.post(
+      ApiEndpoints.doctorAffiliations,
+      data: request.toJson(),
+    );
+    return DoctorAffiliationModel.fromJson(
+      (data as Map).cast<String, dynamic>(),
+    );
+  }
+
+  @override
+  Future<void> deleteAffiliation(String affiliationId) async {
+    await apiClient.delete(ApiEndpoints.doctorAffiliationById(affiliationId));
+  }
+
+  @override
+  Future<ProfessionalStatusModel> getStatus() async {
+    final data = await apiClient.get(ApiEndpoints.doctorStatus);
+    return ProfessionalStatusModel.fromJson(
+      (data as Map).cast<String, dynamic>(),
+    );
+  }
+
+  @override
+  Future<ProfessionalStatusModel> updateStatus(
+    ProfessionalStatusModel request,
+  ) async {
+    final data = await apiClient.put(
+      ApiEndpoints.doctorStatus,
+      data: request.toJson(),
+    );
+    return ProfessionalStatusModel.fromJson(
+      (data as Map).cast<String, dynamic>(),
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> getVerificationStatus() async {
+    final data = await apiClient.get(ApiEndpoints.doctorVerification);
+    return (data as Map? ?? const {}).cast<String, dynamic>();
   }
 }

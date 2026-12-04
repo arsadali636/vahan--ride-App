@@ -136,4 +136,25 @@ class FakeFeedRepository implements FeedRepository {
   Future<bool> deleteComment({required String commentId}) async {
     return true;
   }
+
+  final Set<String> _bookmarkedPostIds = {};
+
+  @override
+  Future<Set<String>> getBookmarkedPostIds({required String userId}) async {
+    return Set.unmodifiable(_bookmarkedPostIds);
+  }
+
+  @override
+  Future<bool> toggleBookmark({
+    required String userId,
+    required String postId,
+  }) async {
+    if (_bookmarkedPostIds.contains(postId)) {
+      _bookmarkedPostIds.remove(postId);
+      return false;
+    } else {
+      _bookmarkedPostIds.add(postId);
+      return true;
+    }
+  }
 }

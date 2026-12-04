@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/models/user_model.dart';
+import '../../../../core/utils/share_helper.dart';
 import '../../../../core/utils/url_utils.dart';
 import '../../../../design_system/colors/app_colors.dart';
 import '../../../../design_system/components/doctor_avatar.dart';
@@ -12,6 +13,9 @@ import '../../../../design_system/typography/app_typography.dart';
 import '../../../feed/domain/entities/feed_post.dart';
 
 /// Reusable presentation card for a single feed post in DocConnect Pro.
+///
+/// Fully aligned with the DocConnect Pro design system: #0066FF primary,
+/// #FFFFFF card surface, #E4EAF2 border, #101828 text, zero gradients.
 class FeedPostCard extends StatefulWidget {
   final FeedPost post;
   final UserModel? currentUser;
@@ -19,6 +23,7 @@ class FeedPostCard extends StatefulWidget {
   final ValueChanged<FeedPost> onOpenComments;
   final ValueChanged<FeedPost> onEdit;
   final ValueChanged<String> onDelete;
+  final ValueChanged<String>? onBookmark;
 
   const FeedPostCard({
     super.key,
@@ -28,6 +33,7 @@ class FeedPostCard extends StatefulWidget {
     required this.onOpenComments,
     required this.onEdit,
     required this.onDelete,
+    this.onBookmark,
   });
 
   @override
@@ -36,16 +42,24 @@ class FeedPostCard extends StatefulWidget {
 
 class _FeedPostCardState extends State<FeedPostCard> {
   bool _isExpanded = false;
-  bool _isSaved = false;
 
   bool get _isAuthor {
+    if (widget.post.isMine) return true;
     final current = widget.currentUser;
     if (current == null) return false;
+    if (widget.post.authorId.isNotEmpty && widget.post.authorId == current.id) {
+      return true;
+    }
     final first = current.firstName?.trim() ?? '';
     final last = current.lastName?.trim() ?? '';
     final authorName = widget.post.author.trim().toLowerCase();
     final currentName = '$first $last'.trim().toLowerCase();
-    if (authorName.isNotEmpty && authorName == currentName) return true;
+    if (authorName.isNotEmpty &&
+        (authorName == currentName ||
+            authorName == 'dr. $currentName' ||
+            authorName.contains(currentName))) {
+      return true;
+    }
     final initials =
         '${first.isNotEmpty ? first[0] : ''}${last.isNotEmpty ? last[0] : ''}'
             .toLowerCase();
@@ -53,7 +67,57 @@ class _FeedPostCardState extends State<FeedPostCard> {
         widget.post.initials.toLowerCase() == initials;
   }
 
+  void _confirmDeletePost(BuildContext context) {
+    showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete Post'),
+        content: const Text(
+          'Are you sure you want to delete this post? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    ).then((confirmed) {
+      if (confirmed == true && mounted) {
+        widget.onDelete(widget.post.id);
+      }
+    });
+  }
+
+  String _buildSubtitle() {
+    final specialty = widget.post.specialty?.trim();
+    final hospital = widget.post.hospital?.trim();
+    if (specialty != null &&
+        specialty.isNotEmpty &&
+        hospital != null &&
+        hospital.isNotEmpty) {
+      return '$specialty • $hospital';
+    }
+    if (specialty != null && specialty.isNotEmpty) {
+      return specialty;
+    }
+    if (hospital != null && hospital.isNotEmpty) {
+      return hospital;
+    }
+    if (widget.post.headline.trim().isNotEmpty) {
+      return widget.post.headline.trim();
+    }
+    return 'Medical Professional';
+  }
+
   void _showPostOptionsMenu(BuildContext context) {
+    final isSaved = widget.post.isBookmarked;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
@@ -75,19 +139,19 @@ class _FeedPostCardState extends State<FeedPostCard> {
             ),
             ListTile(
               leading: Icon(
-                _isSaved
+                isSaved
                     ? Icons.bookmark_rounded
                     : Icons.bookmark_border_rounded,
-                color: AppColors.textPrimary,
+                color: isSaved ? AppColors.primary : AppColors.textPrimary,
               ),
-              title: Text(_isSaved ? 'Remove from saved' : 'Save post'),
+              title: Text(isSaved ? 'Remove from saved' : 'Save post'),
               onTap: () {
                 Navigator.pop(ctx);
-                setState(() => _isSaved = !_isSaved);
+                widget.onBookmark?.call(widget.post.id);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      _isSaved ? 'Post saved' : 'Post removed from saved',
+                      isSaved ? 'Post removed from saved' : 'Post saved',
                     ),
                     duration: const Duration(seconds: 1),
                   ),
@@ -96,22 +160,34 @@ class _FeedPostCardState extends State<FeedPostCard> {
             ),
             ListTile(
               leading: const Icon(
-                Icons.link_rounded,
+                Icons.copy_rounded,
                 color: AppColors.textPrimary,
               ),
-              title: const Text('Copy link to post'),
+              title: const Text('Copy post text'),
               onTap: () {
                 Navigator.pop(ctx);
-                Clipboard.setData(
-                  ClipboardData(
-                    text: 'https://docconnect.pro/posts/${widget.post.id}',
-                  ),
-                );
+                Clipboard.setData(ClipboardData(text: widget.post.content));
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Post link copied to clipboard'),
+                    content: Text('Post content copied to clipboard'),
                     duration: Duration(seconds: 1),
                   ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.share_outlined,
+                color: AppColors.textPrimary,
+              ),
+              title: const Text('Share post'),
+              onTap: () {
+                Navigator.pop(ctx);
+                ShareHelper.sharePost(
+                  context: context,
+                  postId: widget.post.id,
+                  author: widget.post.author,
+                  content: widget.post.content,
                 );
               },
             ),
@@ -138,7 +214,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
                 ),
                 onTap: () {
                   Navigator.pop(ctx);
-                  widget.onDelete(widget.post.id);
+                  _confirmDeletePost(context);
                 },
               ),
             ],
@@ -188,33 +264,48 @@ class _FeedPostCardState extends State<FeedPostCard> {
   }
 
   Widget _buildPostTypeBadge(String typeDisplay, String type) {
-    final typeUpper = type.toUpperCase();
-    Color bgColor = AppColors.surfaceMuted;
-    Color textColor = AppColors.textPrimary;
+    final upper = type.toUpperCase();
+    Color bgColor;
+    Color textColor;
+    String label;
 
-    if (typeDisplay.toLowerCase().contains('clinical') ||
-        typeUpper == 'CASE' ||
-        typeUpper == 'UPDATE') {
+    if (upper == 'CASE' || typeDisplay.toLowerCase().contains('case')) {
       bgColor = const Color(0xFFE0F2FE);
       textColor = AppColors.primary;
-    } else if (typeDisplay.toLowerCase().contains('research') ||
-        typeUpper == 'ARTICLE') {
-      bgColor = const Color(0xFFDCFCE7);
-      textColor = AppColors.success;
+      label = 'Clinical Case';
+    } else if (upper == 'ARTICLE' ||
+        typeDisplay.toLowerCase().contains('article')) {
+      bgColor = const Color(0xFFFEF3C7);
+      textColor = const Color(0xFFD97706);
+      label = 'Article / Research';
+    } else if (upper == 'PHOTO' ||
+        upper == 'SCAN' ||
+        typeDisplay.toLowerCase().contains('photo')) {
+      bgColor = const Color(0xFFEDE9FE);
+      textColor = const Color(0xFF7C3AED);
+      label = 'Media / Scan';
+    } else {
+      bgColor = const Color(0xFFF1F5F9);
+      textColor = const Color(0xFF475569);
+      label = typeDisplay.isNotEmpty ? typeDisplay : 'Update';
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: textColor.withValues(alpha: 0.25),
+          width: 0.8,
+        ),
       ),
       child: Text(
-        typeDisplay.isNotEmpty ? typeDisplay : 'Clinical Update',
+        label,
         style: AppTypography.labelSmall.copyWith(
           color: textColor,
-          fontSize: 11,
           fontWeight: AppTypography.wSemiBold,
+          fontSize: 10.5,
         ),
       ),
     );
@@ -225,58 +316,38 @@ class _FeedPostCardState extends State<FeedPostCard> {
     final post = widget.post;
     final resolvedPhoto = UrlUtils.resolveUrl(post.photo);
     final resolvedImage = UrlUtils.resolveUrl(post.image);
-
-    final contentText = post.content;
-    final isLongContent = contentText.length > 180;
-    final displayContent = (isLongContent && !_isExpanded)
-        ? '${contentText.substring(0, 180)}...'
-        : contentText;
+    final isLongContent = post.content.length > 220;
+    final displayContent = isLongContent && !_isExpanded
+        ? '${post.content.substring(0, 220)}...'
+        : post.content;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border.symmetric(
-          horizontal: BorderSide(color: Color(0xFFE5E7EB), width: 0.8),
+        color: AppColors.surface,
+        border: Border(
+          top: BorderSide(color: AppColors.border, width: 0.8),
+          bottom: BorderSide(color: AppColors.border, width: 0.8),
         ),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header (Avatar, Author Info, Type Badge, Options Menu) ──
+          // ── Header: Doctor Identity, Verification & 3-Dots Menu ───
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
               AppSpacing.md,
               AppSpacing.xs,
-              AppSpacing.sm,
+              AppSpacing.xs,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Stack(
-                  children: [
-                    DoctorAvatar(
-                      photoUrl: resolvedPhoto,
-                      firstName: post.initials.isNotEmpty
-                          ? post.initials.characters.first
-                          : post.author,
-                      size: 44,
-                    ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: AppColors.success,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
-                        ),
-                      ),
-                    ),
-                  ],
+                DoctorAvatar(
+                  photoUrl: resolvedPhoto,
+                  firstName: post.author,
+                  size: 44,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -284,7 +355,6 @@ class _FeedPostCardState extends State<FeedPostCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Flexible(
                             child: Row(
@@ -293,21 +363,23 @@ class _FeedPostCardState extends State<FeedPostCard> {
                                 Flexible(
                                   child: Text(
                                     post.author,
-                                    style: AppTypography.titleMedium.copyWith(
+                                    style: AppTypography.titleSmall.copyWith(
                                       color: AppColors.textPrimary,
                                       fontWeight: AppTypography.wBold,
-                                      fontSize: 15,
+                                      fontSize: 14.5,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.verified_rounded,
-                                  size: 16,
-                                  color: AppColors.primary,
-                                ),
+                                if (post.isVerified) ...[
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.verified_rounded,
+                                    size: 16,
+                                    color: AppColors.primary,
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -320,9 +392,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        post.headline.isNotEmpty
-                            ? post.headline
-                            : 'Medical Professional',
+                        _buildSubtitle(),
                         style: AppTypography.bodySmall.copyWith(
                           color: AppColors.textSecondary,
                           fontSize: 12,
@@ -359,7 +429,6 @@ class _FeedPostCardState extends State<FeedPostCard> {
                     ],
                   ),
                 ),
-                // ── Post Options Menu (Three Dots) ──────────────────────
                 IconButton(
                   icon: const Icon(
                     Icons.more_horiz_rounded,
@@ -417,7 +486,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
-              0,
+              AppSpacing.xs,
               AppSpacing.md,
               AppSpacing.sm,
             ),
@@ -493,7 +562,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
             ),
           ),
 
-          const Divider(color: Color(0xFFE5E7EB), height: 1),
+          const Divider(color: AppColors.border, height: 1),
 
           // ── Action Buttons (Like, Comment, Save, Share) ──────────
           Padding(
@@ -520,17 +589,21 @@ class _FeedPostCardState extends State<FeedPostCard> {
                   onTap: () => widget.onOpenComments(post),
                 ),
                 _PostActionButton(
-                  icon: _isSaved
+                  icon: post.isBookmarked
                       ? Icons.bookmark_rounded
                       : Icons.bookmark_border_rounded,
-                  label: 'Save',
-                  color: _isSaved ? AppColors.primary : AppColors.textSecondary,
+                  label: post.isBookmarked ? 'Saved' : 'Save',
+                  color: post.isBookmarked
+                      ? AppColors.primary
+                      : AppColors.textSecondary,
                   onTap: () {
-                    setState(() => _isSaved = !_isSaved);
+                    widget.onBookmark?.call(post.id);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          _isSaved ? 'Post saved' : 'Post removed from saved',
+                          post.isBookmarked
+                              ? 'Post removed from saved'
+                              : 'Post saved',
                         ),
                         duration: const Duration(seconds: 1),
                       ),
@@ -540,19 +613,12 @@ class _FeedPostCardState extends State<FeedPostCard> {
                 _PostActionButton(
                   icon: Icons.share_outlined,
                   label: 'Share',
-                  onTap: () {
-                    Clipboard.setData(
-                      ClipboardData(
-                        text: 'https://docconnect.pro/posts/${post.id}',
-                      ),
-                    );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Post link copied to clipboard'),
-                        duration: Duration(seconds: 1),
-                      ),
-                    );
-                  },
+                  onTap: () => ShareHelper.sharePost(
+                    context: context,
+                    postId: post.id,
+                    author: post.author,
+                    content: post.content,
+                  ),
                 ),
               ],
             ),

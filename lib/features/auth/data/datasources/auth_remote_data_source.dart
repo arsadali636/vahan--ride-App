@@ -1,6 +1,3 @@
-import 'package:dio/dio.dart';
-
-import '../../../../app/app_config.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/storage/session_service.dart';
@@ -24,8 +21,10 @@ abstract class AuthRemoteDataSource {
 }
 
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
-  AuthRemoteDataSourceImpl({required ApiClient apiClient})
-    : _apiClient = apiClient;
+  AuthRemoteDataSourceImpl({
+    required ApiClient apiClient,
+    SessionService? sessionService,
+  }) : _apiClient = apiClient;
 
   final ApiClient _apiClient;
 
@@ -58,67 +57,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       data: request.toJson(),
       requiresAuth: false,
     );
-    final tokenPair = TokenResponseModel.fromJson(
+    return TokenResponseModel.fromJson(
       (data as Map).cast<String, dynamic>(),
     ).toTokenPair();
-
-    // Perform web session login to capture sessionid for Django endpoints (/api/posts/)
-    try {
-      final dio = _apiClient.dio;
-      final baseUrl = AppConfig.instance.environmentConfig.apiBaseUrl;
-
-      final getRes = await dio.get<String>(
-        '$baseUrl/login/',
-        options: Options(
-          responseType: ResponseType.plain,
-          extra: {'requiresAuth': false},
-        ),
-      );
-
-      final csrfCookie = getRes.headers['set-cookie']?.firstWhere(
-        (c) => c.contains('csrftoken='),
-        orElse: () => '',
-      );
-      final csrfMatch = RegExp(
-        r'csrftoken=([^;]+)',
-      ).firstMatch(csrfCookie ?? '');
-      final csrfToken = csrfMatch?.group(1);
-
-      if (csrfToken != null && csrfToken.isNotEmpty) {
-        final postRes = await dio.post<dynamic>(
-          '$baseUrl/login/',
-          data:
-              'csrfmiddlewaretoken=$csrfToken&phone=${Uri.encodeComponent(request.phone)}&password=${Uri.encodeComponent(request.password)}',
-          options: Options(
-            contentType: Headers.formUrlEncodedContentType,
-            followRedirects: false,
-            validateStatus: (status) => status != null && status < 500,
-            extra: {'requiresAuth': false},
-            headers: {
-              'Cookie': 'csrftoken=$csrfToken',
-              'Referer': '$baseUrl/login/',
-            },
-          ),
-        );
-
-        final sessionCookies = postRes.headers['set-cookie'];
-        if (sessionCookies != null) {
-          for (final c in sessionCookies) {
-            if (c.contains('sessionid=')) {
-              final match = RegExp(r'sessionid=([^;]+)').firstMatch(c);
-              if (match != null && match.group(1) != null) {
-                final sessionId = match.group(1)!;
-                dio.options.headers['Cookie'] = 'sessionid=$sessionId';
-              }
-            }
-          }
-        }
-      }
-    } catch (_) {
-      // Best-effort session acquisition
-    }
-
-    return tokenPair;
   }
 
   @override

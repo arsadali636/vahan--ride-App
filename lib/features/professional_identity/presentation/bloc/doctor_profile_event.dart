@@ -106,3 +106,39 @@ class DeleteExperienceRequested extends DoctorProfileEvent {
   @override
   List<Object?> get props => [experienceId];
 }
+
+/// Adds a hospital affiliation.
+class AddAffiliationRequested extends DoctorProfileEvent {
+  final String hospitalName;
+  final String role;
+  final String? startDate;
+  final String? endDate;
+  final bool isCurrent;
+
+  const AddAffiliationRequested({
+    required this.hospitalName,
+    required this.role,
+    this.startDate,
+    this.endDate,
+    this.isCurrent = false,
+  });
+
+  @override
+  List<Object?> get props => [
+    hospitalName,
+    role,
+    startDate,
+    endDate,
+    isCurrent,
+  ];
+}
+
+/// Deletes a hospital affiliation by id.
+class DeleteAffiliationRequested extends DoctorProfileEvent {
+  final String affiliationId;
+
+  const DeleteAffiliationRequested(this.affiliationId);
+
+  @override
+  List<Object?> get props => [affiliationId];
+}

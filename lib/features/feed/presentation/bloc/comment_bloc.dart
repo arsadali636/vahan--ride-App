@@ -172,6 +172,12 @@ class CommentBloc extends Bloc<CommentEvent, CommentState> {
       );
     }).toList();
     emit(state.copyWith(comments: updated));
+
+    try {
+      await _editComment(commentId: event.replyId, content: event.content);
+    } on Failure catch (e) {
+      emit(state.copyWith(status: CommentStatus.failure, error: e));
+    }
   }
 
   Future<void> _onReplyDeleted(
@@ -193,6 +199,12 @@ class CommentBloc extends Bloc<CommentEvent, CommentState> {
       );
     }).toList();
     emit(state.copyWith(comments: updated));
+
+    try {
+      await _deleteComment(commentId: event.replyId);
+    } on Failure catch (e) {
+      emit(state.copyWith(status: CommentStatus.failure, error: e));
+    }
   }
 
   void _onCommentClearedError(

@@ -1,31 +1,18 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../domain/entities/doctor_connection.dart';
 import '../../domain/entities/doctor_search_result.dart';
 import '../../domain/entities/public_doctor_profile.dart';
 
 /// Search lifecycle of the doctor discovery screen.
 enum DoctorNetworkStatus {
-  /// Nothing searched yet — show the discovery prompt.
   initial,
-
-  /// Initial search is in flight.
   loading,
-
-  /// Results are on screen (may also be carrying the error from a failed
-  /// load-more while keeping existing results).
   loaded,
-
-  /// The next page is being fetched (list stays visible).
   loadingMore,
-
-  /// Pull-to-refresh is in flight while showing stale content.
   refreshing,
-
-  /// The last search matched no doctors.
   empty,
-
-  /// The last search failed.
   failure,
 }
 
@@ -33,9 +20,6 @@ enum DoctorNetworkStatus {
 enum DoctorNetworkProfileStatus { initial, loading, loaded, failure }
 
 /// Active filter values for doctor discovery.
-///
-/// Kept separate from the results so a filter change always starts a fresh
-/// search (page 1) instead of appending to previously filtered results.
 class DoctorNetworkFilters extends Equatable {
   final String? specialty;
   final String? city;
@@ -78,8 +62,7 @@ class DoctorNetworkFilters extends Equatable {
   ];
 }
 
-/// Single source of truth for the doctor discovery (search + public profile)
-/// screens.
+/// Single source of truth for doctor discovery and connections.
 class DoctorNetworkState extends Equatable {
   final DoctorNetworkStatus status;
   final String query;
@@ -94,6 +77,12 @@ class DoctorNetworkState extends Equatable {
   final PublicDoctorProfile? profile;
   final Failure? profileError;
 
+  final Map<String, String> connectionStatuses;
+  final List<DoctorConnection> connections;
+  final bool isLoadingConnections;
+  final String activeTab;
+  final String? actionMessage;
+
   const DoctorNetworkState({
     this.status = DoctorNetworkStatus.initial,
     this.query = '',
@@ -106,12 +95,15 @@ class DoctorNetworkState extends Equatable {
     this.profileStatus = DoctorNetworkProfileStatus.initial,
     this.profile,
     this.profileError,
+    this.connectionStatuses = const {},
+    this.connections = const [],
+    this.isLoadingConnections = false,
+    this.activeTab = 'all',
+    this.actionMessage,
   });
 
   bool get isLoading => status == DoctorNetworkStatus.loading;
-
   bool get isLoadingMore => status == DoctorNetworkStatus.loadingMore;
-
   bool get isRefreshing => status == DoctorNetworkStatus.refreshing;
 
   DoctorNetworkState copyWith({
@@ -128,6 +120,12 @@ class DoctorNetworkState extends Equatable {
     PublicDoctorProfile? profile,
     Failure? profileError,
     bool clearProfileError = false,
+    Map<String, String>? connectionStatuses,
+    List<DoctorConnection>? connections,
+    bool? isLoadingConnections,
+    String? activeTab,
+    String? actionMessage,
+    bool clearActionMessage = false,
   }) {
     return DoctorNetworkState(
       status: status ?? this.status,
@@ -143,6 +141,13 @@ class DoctorNetworkState extends Equatable {
       profileError: clearProfileError
           ? null
           : (profileError ?? this.profileError),
+      connectionStatuses: connectionStatuses ?? this.connectionStatuses,
+      connections: connections ?? this.connections,
+      isLoadingConnections: isLoadingConnections ?? this.isLoadingConnections,
+      activeTab: activeTab ?? this.activeTab,
+      actionMessage: clearActionMessage
+          ? null
+          : (actionMessage ?? this.actionMessage),
     );
   }
 
@@ -159,5 +164,10 @@ class DoctorNetworkState extends Equatable {
     profileStatus,
     profile,
     profileError,
+    connectionStatuses,
+    connections,
+    isLoadingConnections,
+    activeTab,
+    actionMessage,
   ];
 }

@@ -1,5 +1,3 @@
-// ignore_for_file: prefer_initializing_formals
-
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,29 +6,20 @@ import '../../../../core/errors/failures.dart';
 import '../../domain/entities/doctor_search_query.dart';
 import '../../domain/entities/doctor_search_result.dart';
 import '../../domain/entities/paginated_result.dart';
+import '../../domain/repositories/doctor_network_repository.dart';
 import '../../domain/usecases/get_public_doctor_profile.dart';
 import '../../domain/usecases/search_doctors.dart';
 import 'doctor_network_event.dart';
 import 'doctor_network_state.dart';
 
-/// Orchestrates the doctor discovery screens (search + public profile).
-///
-/// The UI dispatches [DoctorNetworkEvent]s and renders [DoctorNetworkState].
-/// All network reads go through usecases; the bloc never touches Dio directly.
-///
-/// Search behavior:
-/// - `DoctorSearchQueryChanged` is debounced (400 ms) so typing does not fire
-///   one request per keystroke.
-/// - `DoctorSearchFiltersChanged` always resets pagination and searches page 1.
-/// - `DoctorSearchLoadMoreRequested` is ignored while a page is already being
-///   fetched or after the end of the list has been reached.
-/// - Pull-to-refresh replaces results (never appends).
 class DoctorNetworkBloc extends Bloc<DoctorNetworkEvent, DoctorNetworkState> {
   DoctorNetworkBloc({
     required SearchDoctors searchDoctors,
     required GetPublicDoctorProfile getDoctorProfile,
+    DoctorNetworkRepository? repository,
   }) : _searchDoctors = searchDoctors,
        _getDoctorProfile = getDoctorProfile,
+       _repository = repository,
        super(const DoctorNetworkState()) {
     on<DoctorSearchStarted>(_onSearchStarted);
     on<DoctorSearchQueryChanged>(_onSearchQueryChanged);
@@ -39,6 +28,11 @@ class DoctorNetworkBloc extends Bloc<DoctorNetworkEvent, DoctorNetworkState> {
     on<DoctorSearchRefreshRequested>(_onRefreshRequested);
     on<DoctorSearchCleared>(_onCleared);
     on<DoctorProfileRequested>(_onProfileRequested);
+    on<DoctorConnectionRequested>(_onConnectionRequested);
+    on<DoctorConnectionsLoadRequested>(_onConnectionsLoadRequested);
+    on<DoctorConnectionAcceptRequested>(_onConnectionAcceptRequested);
+    on<DoctorConnectionRejectRequested>(_onConnectionRejectRequested);
+    on<DoctorConnectionRemoveRequested>(_onConnectionRemoveRequested);
   }
 
   static const int _pageSize = 20;
@@ -46,10 +40,10 @@ class DoctorNetworkBloc extends Bloc<DoctorNetworkEvent, DoctorNetworkState> {
 
   final SearchDoctors _searchDoctors;
   final GetPublicDoctorProfile _getDoctorProfile;
+  final DoctorNetworkRepository? _repository;
 
   Timer? _debounce;
 
-  /// Kicks off a fresh search after a pause in typing.
   Future<void> _onSearchQueryChanged(
     DoctorSearchQueryChanged event,
     Emitter<DoctorNetworkState> emit,
@@ -58,12 +52,8 @@ class DoctorNetworkBloc extends Bloc<DoctorNetworkEvent, DoctorNetworkState> {
     final previousQuery = state.query;
     emit(state.copyWith(query: event.query));
     if (event.query.trim() == previousQuery.trim()) {
-      // Same effective term (e.g. typing a trailing space) — nothing to fetch.
       return;
     }
-    // Dispatch a real event from the timer so the search runs inside a new
-    // event handler — emitting from the timer callback directly would violate
-    // bloc 9's "emit after handler completed" invariant.
     _debounce = Timer(_debounceDuration, () {
       add(const DoctorSearchStarted());
     });
@@ -98,7 +88,7 @@ class DoctorNetworkBloc extends Bloc<DoctorNetworkEvent, DoctorNetworkState> {
       return;
     }
     emit(state.copyWith(status: DoctorNetworkStatus.loadingMore));
-    await _performSearch(emit, page: state.page + 1);
+    await _performSearch(emit, page: state.page + 1, isLoadMore: true);
   }
 
   Future<void> _onRefreshRequested(
@@ -108,14 +98,25 @@ class DoctorNetworkBloc extends Bloc<DoctorNetworkEvent, DoctorNetworkState> {
     _debounce?.cancel();
     emit(state.copyWith(status: DoctorNetworkStatus.refreshing));
     await _performSearch(emit, page: 1);
+    if (_repository != null) {
+      add(const DoctorConnectionsLoadRequested(type: 'accepted'));
+    }
   }
 
-  Future<void> _onCleared(
-    DoctorSearchCleared event,
-    Emitter<DoctorNetworkState> emit,
-  ) async {
+  void _onCleared(DoctorSearchCleared event, Emitter<DoctorNetworkState> emit) {
     _debounce?.cancel();
-    emit(const DoctorNetworkState());
+    emit(
+      state.copyWith(
+        status: DoctorNetworkStatus.initial,
+        query: '',
+        filters: const DoctorNetworkFilters(),
+        results: const [],
+        page: 1,
+        total: 0,
+        hasReachedEnd: false,
+        clearError: true,
+      ),
+    );
   }
 
   Future<void> _onProfileRequested(
@@ -132,37 +133,136 @@ class DoctorNetworkBloc extends Bloc<DoctorNetworkEvent, DoctorNetworkState> {
       final profile = await _getDoctorProfile(event.doctorId);
       emit(
         state.copyWith(
-          profile: profile,
           profileStatus: DoctorNetworkProfileStatus.loaded,
-          clearProfileError: true,
+          profile: profile,
         ),
       );
-    } on Failure catch (e) {
+    } on Failure catch (failure) {
       emit(
         state.copyWith(
           profileStatus: DoctorNetworkProfileStatus.failure,
-          profileError: e,
+          profileError: failure,
         ),
       );
     }
   }
 
-  /// Runs one search page. [page] is the 1-based page to fetch.
-  ///
-  /// Page 1 replaces the current results; later pages append. A fresh first
-  /// page shows the full-screen loading state unless the caller already
-  /// announced a refresh/load-more status.
+  Future<void> _onConnectionRequested(
+    DoctorConnectionRequested event,
+    Emitter<DoctorNetworkState> emit,
+  ) async {
+    final repo = _repository;
+    if (repo == null) return;
+    try {
+      final connection = await repo.sendConnectionRequest(event.doctorId);
+      final updatedStatuses = Map<String, String>.from(
+        state.connectionStatuses,
+      );
+      updatedStatuses[event.doctorId] = connection.status;
+      emit(
+        state.copyWith(
+          connectionStatuses: updatedStatuses,
+          actionMessage: 'Connection request sent successfully',
+        ),
+      );
+    } on Failure catch (f) {
+      // If already connected/requested, update status to pending/connected
+      final updatedStatuses = Map<String, String>.from(
+        state.connectionStatuses,
+      );
+      if (f.message.toLowerCase().contains('already sent') ||
+          f.message.toLowerCase().contains('already')) {
+        updatedStatuses[event.doctorId] = 'PENDING';
+      }
+      emit(
+        state.copyWith(
+          connectionStatuses: updatedStatuses,
+          actionMessage: f.message,
+        ),
+      );
+    }
+  }
+
+  Future<void> _onConnectionsLoadRequested(
+    DoctorConnectionsLoadRequested event,
+    Emitter<DoctorNetworkState> emit,
+  ) async {
+    final repo = _repository;
+    if (repo == null) return;
+    emit(state.copyWith(isLoadingConnections: true, activeTab: event.type));
+    try {
+      final connections = await repo.listConnections(type: event.type);
+      final updatedStatuses = Map<String, String>.from(
+        state.connectionStatuses,
+      );
+      for (final c in connections) {
+        updatedStatuses[c.receiverId] = c.status;
+        updatedStatuses[c.senderId] = c.status;
+      }
+      emit(
+        state.copyWith(
+          connections: connections,
+          connectionStatuses: updatedStatuses,
+          isLoadingConnections: false,
+        ),
+      );
+    } on Failure {
+      emit(state.copyWith(isLoadingConnections: false));
+    }
+  }
+
+  Future<void> _onConnectionAcceptRequested(
+    DoctorConnectionAcceptRequested event,
+    Emitter<DoctorNetworkState> emit,
+  ) async {
+    final repo = _repository;
+    if (repo == null) return;
+    try {
+      await repo.acceptConnection(event.connectionId);
+      add(const DoctorConnectionsLoadRequested(type: 'accepted'));
+      emit(state.copyWith(actionMessage: 'Connection accepted'));
+    } on Failure catch (f) {
+      emit(state.copyWith(actionMessage: f.message));
+    }
+  }
+
+  Future<void> _onConnectionRejectRequested(
+    DoctorConnectionRejectRequested event,
+    Emitter<DoctorNetworkState> emit,
+  ) async {
+    final repo = _repository;
+    if (repo == null) return;
+    try {
+      await repo.rejectConnection(event.connectionId);
+      add(const DoctorConnectionsLoadRequested(type: 'received'));
+      emit(state.copyWith(actionMessage: 'Connection request declined'));
+    } on Failure catch (f) {
+      emit(state.copyWith(actionMessage: f.message));
+    }
+  }
+
+  Future<void> _onConnectionRemoveRequested(
+    DoctorConnectionRemoveRequested event,
+    Emitter<DoctorNetworkState> emit,
+  ) async {
+    final repo = _repository;
+    if (repo == null) return;
+    try {
+      await repo.removeConnection(event.connectionId);
+      add(const DoctorConnectionsLoadRequested(type: 'accepted'));
+      emit(state.copyWith(actionMessage: 'Connection removed'));
+    } on Failure catch (f) {
+      emit(state.copyWith(actionMessage: f.message));
+    }
+  }
+
   Future<void> _performSearch(
     Emitter<DoctorNetworkState> emit, {
     required int page,
+    bool isLoadMore = false,
   }) async {
-    if (page == 1 && state.status != DoctorNetworkStatus.refreshing) {
-      emit(
-        state.copyWith(status: DoctorNetworkStatus.loading, clearError: true),
-      );
-    }
     final query = DoctorSearchQuery(
-      search: state.query.trim().isEmpty ? null : state.query.trim(),
+      search: state.query.isEmpty ? null : state.query,
       specialty: state.filters.specialty,
       city: state.filters.city,
       experienceMin: state.filters.experienceMin,
@@ -171,44 +271,48 @@ class DoctorNetworkBloc extends Bloc<DoctorNetworkEvent, DoctorNetworkState> {
       pageSize: _pageSize,
     );
 
-    try {
-      final result = await _searchDoctors(query);
-      _applySearchResult(emit, result, page: page);
-    } on Failure catch (e) {
-      if (page == 1) {
-        emit(state.copyWith(status: DoctorNetworkStatus.failure, error: e));
-      } else {
-        // Keep the current list; allow a later retry by the user scrolling.
-        emit(state.copyWith(status: DoctorNetworkStatus.loaded, error: e));
-      }
+    if (!isLoadMore) {
+      emit(
+        state.copyWith(status: DoctorNetworkStatus.loading, clearError: true),
+      );
     }
-  }
 
-  void _applySearchResult(
-    Emitter<DoctorNetworkState> emit,
-    PaginatedResult<DoctorSearchResult> result, {
-    required int page,
-  }) {
-    final isFirstPage = page == 1;
-    final results = isFirstPage
-        ? result.items
-        : [...state.results, ...result.items];
-    final reachedEnd = results.length >= result.total;
+    try {
+      final PaginatedResult<DoctorSearchResult> paginated =
+          await _searchDoctors(query);
 
-    emit(
-      state.copyWith(
-        status: isFirstPage
-            ? (result.items.isEmpty
-                  ? DoctorNetworkStatus.empty
-                  : DoctorNetworkStatus.loaded)
-            : DoctorNetworkStatus.loaded,
-        results: results,
-        page: result.page,
-        total: result.total,
-        hasReachedEnd: reachedEnd,
-        clearError: true,
-      ),
-    );
+      final combined = isLoadMore
+          ? <DoctorSearchResult>[...state.results, ...paginated.items]
+          : paginated.items;
+
+      final hasReachedEnd =
+          combined.length >= paginated.total ||
+          paginated.items.length < _pageSize;
+
+      final status = combined.isEmpty
+          ? DoctorNetworkStatus.empty
+          : DoctorNetworkStatus.loaded;
+
+      emit(
+        state.copyWith(
+          status: status,
+          results: combined,
+          page: page,
+          total: paginated.total,
+          hasReachedEnd: hasReachedEnd,
+          clearError: true,
+        ),
+      );
+    } on Failure catch (failure) {
+      emit(
+        state.copyWith(
+          status: isLoadMore
+              ? DoctorNetworkStatus.loaded
+              : DoctorNetworkStatus.failure,
+          error: failure,
+        ),
+      );
+    }
   }
 
   @override

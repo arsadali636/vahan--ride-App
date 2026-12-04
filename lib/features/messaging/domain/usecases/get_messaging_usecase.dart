@@ -1,4 +1,4 @@
-import '../entities/messaging_entity.dart';
+import '../entities/conversation.dart';
 import '../repositories/messaging_repository.dart';
 
 class GetMessagingUseCase {
@@ -6,7 +6,7 @@ class GetMessagingUseCase {
 
   GetMessagingUseCase(this.repository);
 
-  Future<MessagingEntity?> call() async {
-    return await repository.getMessagingData();
+  Future<List<Conversation>> call() {
+    return repository.getConversations();
   }
 }

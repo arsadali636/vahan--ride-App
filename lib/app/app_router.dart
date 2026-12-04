@@ -3,13 +3,22 @@ import 'package:go_router/go_router.dart';
 import '../core/auth/auth_gate.dart';
 import '../core/widgets/not_found_screen.dart';
 import '../design_system/pages/design_system_preview_page.dart';
+import '../features/applications/presentation/pages/applications_page.dart';
 import '../features/auth/presentation/pages/auth_page.dart';
+import '../features/availability/presentation/pages/availability_page.dart';
+import '../features/cme/presentation/pages/cme_page.dart';
 import '../features/communities/presentation/pages/communities_page.dart';
 import '../features/doctor_network/presentation/pages/doctor_public_profile_page.dart';
 import '../features/doctor_network/presentation/pages/doctor_search_page.dart';
 import '../features/feed/presentation/pages/feed_page.dart';
 import '../features/home/presentation/pages/home_page.dart';
+import '../features/jobs/presentation/pages/job_detail_page.dart';
+import '../features/jobs/presentation/pages/jobs_page.dart';
+import '../features/notifications/presentation/pages/notifications_page.dart';
+import '../features/messaging/presentation/pages/messaging_page.dart';
 import '../features/organizations/presentation/pages/organizations_page.dart';
+import '../features/privacy/presentation/pages/privacy_visibility_page.dart';
+import '../features/privacy/presentation/pages/settings_page.dart';
 import '../features/professional_identity/presentation/pages/doctor_profile_page.dart';
 import '../features/professional_identity/presentation/pages/edit_profile_page.dart';
 import '../features/professional_identity/presentation/pages/profile_completion_page.dart';
@@ -84,6 +93,56 @@ class AppRouter {
           name: 'organizations',
           builder: (context, state) => const OrganizationsPage(),
         ),
+        GoRoute(
+          path: cmeRoute,
+          name: 'cme',
+          builder: (context, state) => const CmePage(),
+        ),
+        GoRoute(
+          path: availabilityRoute,
+          name: 'availability',
+          builder: (context, state) {
+            final tabStr = state.uri.queryParameters['tab'];
+            final initialTab = tabStr != null ? int.tryParse(tabStr) : null;
+            return AvailabilityPage(initialTab: initialTab);
+          },
+        ),
+        GoRoute(
+          path: jobsRoute,
+          name: 'jobs',
+          builder: (context, state) => const JobsPage(),
+        ),
+        GoRoute(
+          path: jobDetailRoute,
+          name: 'job-detail',
+          builder: (context, state) =>
+              JobDetailPage(jobId: state.pathParameters['jobId'] ?? ''),
+        ),
+        GoRoute(
+          path: applicationsRoute,
+          name: 'applications',
+          builder: (context, state) => const ApplicationsPage(),
+        ),
+        GoRoute(
+          path: privacyRoute,
+          name: 'privacy',
+          builder: (context, state) => const PrivacyVisibilityPage(),
+        ),
+        GoRoute(
+          path: settingsRoute,
+          name: 'settings',
+          builder: (context, state) => const SettingsPage(),
+        ),
+        GoRoute(
+          path: notificationsRoute,
+          name: 'notifications',
+          builder: (context, state) => const NotificationsPage(),
+        ),
+        GoRoute(
+          path: messagesRoute,
+          name: 'messages',
+          builder: (context, state) => const MessagingPage(),
+        ),
         // Feature routes are added here as they are implemented.
       ],
       errorBuilder: (context, state) => const NotFoundScreen(),
@@ -122,6 +181,36 @@ class AppRouter {
   /// Doctor-facing healthcare organization browsing (backend contract
   /// pending — see OrganizationsPage).
   static const String organizationsRoute = '/organizations';
+
+  /// Continuing Medical Education (CME) credits and certificates.
+  static const String cmeRoute = '/cme';
+
+  /// Doctor availability schedules, calendar and incoming shift requests.
+  static const String availabilityRoute = '/availability';
+
+  /// Jobs discovery and opportunities.
+  static const String jobsRoute = '/jobs';
+
+  /// Public job detail page.
+  static const String jobDetailRoute = '/jobs/:jobId';
+
+  /// Builds the job detail route for a given [jobId].
+  static String jobDetailPath(String jobId) => '/jobs/$jobId';
+
+  /// Doctor job applications tracker.
+  static const String applicationsRoute = '/applications';
+
+  /// Profile and career opportunity privacy settings.
+  static const String privacyRoute = '/privacy';
+
+  /// Account settings, security and notifications.
+  static const String settingsRoute = '/settings';
+
+  /// In-app notification center.
+  static const String notificationsRoute = '/notifications';
+
+  /// Direct messaging and conversations.
+  static const String messagesRoute = '/messages';
 
   late final GoRouter _router;
 

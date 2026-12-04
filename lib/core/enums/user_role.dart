@@ -11,10 +11,14 @@ enum UserRole {
   final String wire;
 
   static UserRole fromWire(String value) {
-    return UserRole.values.firstWhere(
-      (role) => role.wire == value,
-      orElse: () => UserRole.doctor,
-    );
+    final normalized = value.trim().toUpperCase();
+    if (normalized == 'HOSPITAL' || normalized == 'HOSPITAL_ADMIN') {
+      return UserRole.hospital;
+    }
+    if (normalized == 'HOSPITAL_HR') {
+      return UserRole.hospitalHr;
+    }
+    return UserRole.doctor;
   }
 }
 
@@ -24,9 +28,12 @@ extension UserRoleX on UserRole {
       case UserRole.doctor:
         return 'Doctor';
       case UserRole.hospital:
-        return 'Hospital Institution';
+        return 'Hospital Admin';
       case UserRole.hospitalHr:
         return 'Hospital HR / Recruiter';
     }
   }
+
+  bool get isHospital =>
+      this == UserRole.hospital || this == UserRole.hospitalHr;
 }

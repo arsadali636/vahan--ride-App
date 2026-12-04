@@ -17,6 +17,8 @@ class DoctorProfileUpdateModel extends Equatable {
   final Location? professionalLocation;
   final double? experienceYears;
   final bool? openToOpportunities;
+  final List<String>? languages;
+  final Map<String, dynamic>? careerPreferences;
 
   const DoctorProfileUpdateModel({
     this.firstName,
@@ -28,6 +30,8 @@ class DoctorProfileUpdateModel extends Equatable {
     this.professionalLocation,
     this.experienceYears,
     this.openToOpportunities,
+    this.languages,
+    this.careerPreferences,
   });
 
   Map<String, dynamic> toJson() {
@@ -46,6 +50,8 @@ class DoctorProfileUpdateModel extends Equatable {
       if (experienceYears != null) 'experience_years': experienceYears,
       if (openToOpportunities != null)
         'open_to_opportunities': openToOpportunities,
+      if (languages != null) 'languages': languages,
+      if (careerPreferences != null) 'career_preferences': careerPreferences,
     };
   }
 
@@ -60,5 +66,7 @@ class DoctorProfileUpdateModel extends Equatable {
     professionalLocation,
     experienceYears,
     openToOpportunities,
+    languages,
+    careerPreferences,
   ];
 }

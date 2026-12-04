@@ -5,9 +5,10 @@ import '../../../../app/dependency_injection.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/models/user_model.dart';
-import '../../../../core/utils/url_utils.dart';
 import '../../../../design_system/colors/app_colors.dart';
 import '../../../../design_system/components/app_bottom_sheet.dart';
+import '../../../../design_system/components/app_empty_view.dart';
+import '../../../../design_system/components/app_error_view.dart';
 import '../../../../design_system/components/doctor_avatar.dart';
 import '../../../../design_system/spacing/app_spacing.dart';
 import '../../../../design_system/typography/app_typography.dart';
@@ -15,6 +16,8 @@ import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../feed/data/datasources/feed_remote_data_source.dart';
 import '../../../feed/data/repositories/feed_repository_impl.dart';
+import '../../../feed/domain/entities/feed_category.dart';
+import '../../../feed/domain/usecases/bookmark_usecases.dart';
 import '../../../feed/domain/usecases/get_feed_posts_usecase.dart';
 import '../../../feed/domain/usecases/post_management_usecases.dart';
 import '../../../feed/presentation/bloc/feed_bloc.dart';
@@ -23,42 +26,59 @@ import '../../../feed/presentation/bloc/feed_state.dart';
 import '../../data/datasources/home_remote_data_source.dart';
 import '../../data/repositories/home_repository_impl.dart';
 import '../../domain/usecases/get_home_data_usecase.dart';
+import '../../../professional_identity/presentation/bloc/doctor_profile_bloc.dart';
 import '../bloc/home_bloc.dart';
 import '../bloc/home_event.dart';
 import 'edit_post_sheet.dart';
+import 'feed_category_bar.dart';
 import 'feed_post_card.dart';
+import 'feed_skeleton_loader.dart';
 import 'post_composer_sheet.dart';
 import 'post_detail_sheet.dart';
 
 /// Home tab: clean LinkedIn-style professional feed wall.
+///
+/// Features quick composer bar, category filter pills (All, Cases, Articles,
+/// Media, Updates), skeleton loading state, persistent bookmarking, and
+/// smooth infinite scroll. Strictly follows DocConnect Pro design tokens:
+/// #0066FF primary, #F5F8FC background, #FFFFFF cards, #E4EAF2 borders, zero gradients.
 class FeedTab extends StatelessWidget {
   const FeedTab({super.key});
 
   @override
   Widget build(BuildContext context) {
     final hasHomeBloc = context.readOrNull<HomeBloc>() != null;
+    final currentUser = context.select<AuthBloc, UserModel?>((bloc) {
+      final state = bloc.state;
+      return state is AuthAuthenticated ? state.user : null;
+    });
 
-    final feedBlocProvider = BlocProvider(
-      create: (context) {
-        if (DependencyInjection.instance.isRegistered<FeedBloc>()) {
-          return DependencyInjection.instance<FeedBloc>()
-            ..add(const FeedStarted());
-        }
-        final feedRepo = FeedRepositoryImpl(
-          remoteDataSource: FeedRemoteDataSourceImpl(
-            apiClient: DependencyInjection.instance<ApiClient>(),
-          ),
-        );
-        return FeedBloc(
-          getFeedPosts: GetFeedPosts(feedRepo),
-          createPost: CreatePost(feedRepo),
-          likePost: LikePost(feedRepo),
-          editPost: EditPost(feedRepo),
-          deletePost: DeletePost(feedRepo),
-        )..add(const FeedStarted());
-      },
-      child: const _FeedTabView(),
-    );
+    final existingFeedBloc = context.readOrNull<FeedBloc>();
+    final feedBlocProvider = existingFeedBloc != null
+        ? const _FeedTabView()
+        : BlocProvider(
+            create: (context) {
+              if (DependencyInjection.instance.isRegistered<FeedBloc>()) {
+                return DependencyInjection.instance<FeedBloc>()
+                  ..add(FeedStarted(userId: currentUser?.id));
+              }
+              final feedRepo = FeedRepositoryImpl(
+                remoteDataSource: FeedRemoteDataSourceImpl(
+                  apiClient: DependencyInjection.instance<ApiClient>(),
+                ),
+              );
+              return FeedBloc(
+                getFeedPosts: GetFeedPosts(feedRepo),
+                createPost: CreatePost(feedRepo),
+                likePost: LikePost(feedRepo),
+                editPost: EditPost(feedRepo),
+                deletePost: DeletePost(feedRepo),
+                getBookmarkedPostIds: GetBookmarkedPostIds(feedRepo),
+                toggleBookmarkPost: ToggleBookmarkPost(feedRepo),
+              )..add(FeedStarted(userId: currentUser?.id));
+            },
+            child: const _FeedTabView(),
+          );
 
     if (hasHomeBloc) {
       return feedBlocProvider;
@@ -131,72 +151,74 @@ class _FeedTabViewState extends State<_FeedTabView> {
     });
 
     return Scaffold(
-      backgroundColor: const Color(0xFFEFEFEF),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
-        child: BlocBuilder<FeedBloc, FeedState>(
+        child: BlocConsumer<FeedBloc, FeedState>(
+          listener: (context, state) {
+            if (state.error != null) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text(state.error!.message),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+            }
+          },
           builder: (context, feedState) {
-            final displayPosts = feedState.posts;
+            final displayPosts = feedState.filteredPosts;
 
             return RefreshIndicator(
               color: AppColors.primary,
+              backgroundColor: Colors.white,
               onRefresh: () async {
                 context.read<HomeBloc>().add(const HomeRefreshRequested());
-                context.read<FeedBloc>().add(const FeedRefreshRequested());
+                context.read<FeedBloc>().add(
+                  FeedRefreshRequested(userId: currentUser?.id),
+                );
               },
               child: CustomScrollView(
                 controller: _scrollController,
                 slivers: [
-                  // ── LinkedIn Quick Post Composer Bar ───────────
+                  // ── Quick Post Composer Bar ──────────────────────────────
                   const SliverToBoxAdapter(child: _CompactPostComposerBar()),
 
+                  // ── Feed Category Filter Pills ───────────────────────────
+                  SliverToBoxAdapter(
+                    child: FeedCategoryBar(
+                      selectedCategory: feedState.selectedCategory,
+                      onCategorySelected: (cat) {
+                        context.read<FeedBloc>().add(FeedCategoryChanged(cat));
+                      },
+                    ),
+                  ),
+
+                  // ── Feed Content / Skeletons / Empty / Errors ────────────
                   if (feedState.status == FeedStatus.loading ||
                       feedState.status == FeedStatus.initial)
                     const SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                        child: Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
+                      child: FeedSkeletonLoader(itemCount: 3),
                     )
                   else if (feedState.status == FeedStatus.failure &&
                       feedState.posts.isEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.error_outline_rounded,
-                                size: 40,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              Text(
-                                feedState.error?.message ??
-                                    'Failed to load feed',
-                                style: AppTypography.bodyMedium,
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              TextButton(
-                                onPressed: () {
-                                  context.read<HomeBloc>().add(
-                                    const HomeStarted(),
-                                  );
-                                  context.read<FeedBloc>().add(
-                                    const FeedStarted(),
-                                  );
-                                },
-                                child: const Text('Retry'),
-                              ),
-                            ],
-                          ),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xl,
+                        ),
+                        child: AppErrorView(
+                          message:
+                              feedState.error?.message ??
+                              'Failed to load professional feed.',
+                          onRetry: () {
+                            context.read<HomeBloc>().add(const HomeStarted());
+                            context.read<FeedBloc>().add(
+                              FeedStarted(userId: currentUser?.id),
+                            );
+                          },
+                          fullScreen: false,
                         ),
                       ),
                     )
@@ -204,36 +226,107 @@ class _FeedTabViewState extends State<_FeedTabView> {
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.xl,
+                          vertical: AppSpacing.xxl,
+                          horizontal: AppSpacing.md,
                         ),
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.article_outlined,
-                                size: 44,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                              Text(
-                                'No posts yet',
-                                style: AppTypography.titleMedium,
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                'Be the first to share something with your network.',
-                                style: AppTypography.bodyMedium.copyWith(
-                                  color: AppColors.textSecondary,
+                        child: feedState.posts.isEmpty
+                            ? AppEmptyView(
+                                title: 'No posts yet',
+                                message:
+                                    'Be the first doctor to share a clinical update, case study or research finding with your peers.',
+                                icon: Icons.article_outlined,
+                                fullScreen: false,
+                                action: OutlinedButton.icon(
+                                  onPressed: () {
+                                    final feedBloc = context
+                                        .readOrNull<FeedBloc>();
+                                    final user = currentUser;
+                                    showModalBottomSheet<void>(
+                                      context: context,
+                                      isScrollControlled: true,
+                                      backgroundColor: Colors.transparent,
+                                      builder: (modalContext) =>
+                                          feedBloc != null
+                                          ? BlocProvider<FeedBloc>.value(
+                                              value: feedBloc,
+                                              child: PostComposerSheet(
+                                                feedBloc: feedBloc,
+                                                onPostCreated: () {
+                                                  feedBloc.add(
+                                                    FeedRefreshRequested(
+                                                      userId: user?.id,
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            )
+                                          : PostComposerSheet(
+                                              onPostCreated: () {
+                                                feedBloc?.add(
+                                                  FeedRefreshRequested(
+                                                    userId: user?.id,
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                    );
+                                  },
+                                  style: OutlinedButton.styleFrom(
+                                    side: const BorderSide(
+                                      color: AppColors.primary,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 10,
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 16,
+                                    color: AppColors.primary,
+                                  ),
+                                  label: Text(
+                                    'Create Post',
+                                    style: AppTypography.labelLarge.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: AppTypography.wSemiBold,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : AppEmptyView(
+                                title:
+                                    'No ${feedState.selectedCategory.label} yet',
+                                message:
+                                    'There are no posts under this category right now. You can switch back to "All Posts" or share a new one.',
+                                icon: Icons.filter_alt_off_outlined,
+                                fullScreen: false,
+                                action: OutlinedButton(
+                                  onPressed: () => context.read<FeedBloc>().add(
+                                    const FeedCategoryChanged(FeedCategory.all),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    side: const BorderSide(
+                                      color: AppColors.primary,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 10,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Show All Posts',
+                                    style: AppTypography.labelLarge.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: AppTypography.wSemiBold,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
                       ),
                     )
                   else ...[
-                    // ── Full-Width Scrollable Post Wall ──────────
+                    // ── Scrollable Post Cards List ───────────────────────
                     SliverList(
                       delegate: SliverChildBuilderDelegate((context, index) {
                         return FeedPostCard(
@@ -242,48 +335,52 @@ class _FeedTabViewState extends State<_FeedTabView> {
                           onLike: (postId) => context.read<FeedBloc>().add(
                             FeedPostLiked(postId),
                           ),
-                          onOpenComments: (post) {
-                            AppBottomSheet.show(
+                          onBookmark: (postId) => context.read<FeedBloc>().add(
+                            FeedPostBookmarkToggled(
+                              postId,
+                              userId: currentUser?.id,
+                            ),
+                          ),
+                          onOpenComments: (post) async {
+                            await AppBottomSheet.show(
                               context: context,
                               isScrollControlled: true,
-                              child: PostDetailSheet(post: post),
+                              wrapInScrollView: false,
+                              showDragHandle: false,
+                              backgroundColor: Colors.transparent,
+                              child: PostDetailSheet(
+                                post: post,
+                                currentUserId: currentUser?.id,
+                              ),
                             );
+                            if (context.mounted) {
+                              context.read<FeedBloc>().add(
+                                FeedRefreshRequested(userId: currentUser?.id),
+                              );
+                            }
                           },
                           onEdit: (post) {
                             AppBottomSheet.show(
                               context: context,
                               isScrollControlled: true,
+                              wrapInScrollView: false,
+                              showDragHandle: false,
+                              backgroundColor: Colors.transparent,
                               child: EditPostSheet(post: post),
                             );
                           },
                           onDelete: (postId) {
-                            showDialog(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: const Text('Delete post'),
-                                content: const Text(
-                                  'Are you sure you want to delete this post?',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx),
-                                    child: const Text('Cancel'),
-                                  ),
-                                  TextButton(
-                                    onPressed: () {
-                                      Navigator.pop(ctx);
-                                      context.read<FeedBloc>().add(
-                                        FeedPostDeleted(postId: postId),
-                                      );
-                                    },
-                                    child: const Text(
-                                      'Delete',
-                                      style: TextStyle(color: AppColors.error),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            context.read<FeedBloc>().add(
+                              FeedPostDeleted(postId: postId),
                             );
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                const SnackBar(
+                                  content: Text('Post deleted'),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
                           },
                         );
                       }, childCount: displayPosts.length),
@@ -363,12 +460,19 @@ class _CompactPostComposerBar extends StatelessWidget {
       final state = bloc.state;
       return state is AuthAuthenticated ? state.user : null;
     });
+    final profilePhoto = context
+        .watch<DoctorProfileBloc?>()
+        ?.state
+        .profile
+        ?.photoFileId;
     final firstName = user?.firstName ?? 'Doctor';
     final lastName = user?.lastName;
 
     return Container(
-      color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 8),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border, width: 0.8)),
+      ),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
@@ -376,7 +480,7 @@ class _CompactPostComposerBar extends StatelessWidget {
       child: Row(
         children: [
           DoctorAvatar(
-            photoUrl: UrlUtils.resolveUrl(user?.profileImage),
+            photoUrl: profilePhoto ?? user?.profileImage,
             firstName: firstName,
             lastName: lastName,
             size: 40,
@@ -384,11 +488,33 @@ class _CompactPostComposerBar extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: InkWell(
-              onTap: () => AppBottomSheet.show(
-                context: context,
-                isScrollControlled: true,
-                child: const PostComposerSheet(),
-              ),
+              onTap: () {
+                final feedBloc = context.readOrNull<FeedBloc>();
+                showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (modalContext) => feedBloc != null
+                      ? BlocProvider<FeedBloc>.value(
+                          value: feedBloc,
+                          child: PostComposerSheet(
+                            feedBloc: feedBloc,
+                            onPostCreated: () {
+                              feedBloc.add(
+                                FeedRefreshRequested(userId: user?.id),
+                              );
+                            },
+                          ),
+                        )
+                      : PostComposerSheet(
+                          onPostCreated: () {
+                            feedBloc?.add(
+                              FeedRefreshRequested(userId: user?.id),
+                            );
+                          },
+                        ),
+                );
+              },
               borderRadius: BorderRadius.circular(24),
               child: Container(
                 height: 40,

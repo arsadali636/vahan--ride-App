@@ -17,6 +17,7 @@ import '../../domain/entities/doctor_search_result.dart';
 /// documents the schema.
 class DoctorSearchResultModel extends Equatable {
   final String id;
+  final String? userId;
   final String fullName;
   final String firstName;
   final String lastName;
@@ -31,6 +32,7 @@ class DoctorSearchResultModel extends Equatable {
 
   const DoctorSearchResultModel({
     required this.id,
+    this.userId,
     required this.fullName,
     required this.firstName,
     required this.lastName,
@@ -47,6 +49,7 @@ class DoctorSearchResultModel extends Equatable {
   factory DoctorSearchResultModel.fromJson(Map<String, dynamic> json) {
     return DoctorSearchResultModel(
       id: json['id'] as String? ?? '',
+      userId: json['user_id'] as String?,
       fullName: json['full_name'] as String? ?? '',
       firstName: json['first_name'] as String? ?? '',
       lastName: json['last_name'] as String? ?? '',
@@ -68,6 +71,7 @@ class DoctorSearchResultModel extends Equatable {
   DoctorSearchResult toEntity() {
     return DoctorSearchResult(
       id: id,
+      userId: userId,
       fullName: fullName,
       firstName: firstName,
       lastName: lastName,
@@ -85,6 +89,7 @@ class DoctorSearchResultModel extends Equatable {
   @override
   List<Object?> get props => [
     id,
+    userId,
     fullName,
     firstName,
     lastName,

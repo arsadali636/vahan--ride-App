@@ -1,4 +1,4 @@
-import '../entities/jobs_entity.dart';
+import '../entities/job_item.dart';
 import '../repositories/jobs_repository.dart';
 
 class GetJobsUseCase {
@@ -6,7 +6,21 @@ class GetJobsUseCase {
 
   GetJobsUseCase(this.repository);
 
-  Future<JobsEntity?> call() async {
-    return await repository.getJobsData();
+  Future<List<JobItem>> call({
+    String? search,
+    String? jobType,
+    String? city,
+    bool? isUrgent,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    return await repository.getJobs(
+      search: search,
+      jobType: jobType,
+      city: city,
+      isUrgent: isUrgent,
+      page: page,
+      pageSize: pageSize,
+    );
   }
 }

@@ -1,0 +1,13 @@
+# Production Release Keystore Configuration Template
+# DO NOT COMMIT THIS FILE WITH REAL PASSWORDS OR COMMIT KEYSTORE FILES TO GIT.
+# Place your real key.properties in android/ or project root and ensure it is ignored by git.
+# Alternatively, set the environment variables:
+#   ANDROID_STORE_FILE
+#   ANDROID_STORE_PASSWORD
+#   ANDROID_KEY_ALIAS
+#   ANDROID_KEY_PASSWORD
+
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=YOUR_KEY_ALIAS
+storeFile=/path/to/your/upload-keystore.jks

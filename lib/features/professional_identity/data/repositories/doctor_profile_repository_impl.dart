@@ -1,5 +1,6 @@
 import '../../../../core/errors/error_mapper.dart';
 import '../../../../core/errors/exceptions.dart';
+import '../../domain/entities/doctor_affiliation.dart';
 import '../../domain/entities/doctor_experience.dart';
 import '../../domain/entities/doctor_profile.dart';
 import '../../domain/entities/doctor_qualification.dart';
@@ -7,11 +8,13 @@ import '../../domain/entities/doctor_registration.dart';
 import '../../domain/entities/location.dart';
 import '../../domain/repositories/doctor_profile_repository.dart';
 import '../datasources/doctor_profile_remote_data_source.dart';
+import '../models/doctor_affiliation_model.dart';
 import '../models/doctor_experience_model.dart';
 import '../models/doctor_profile_create_model.dart';
 import '../models/doctor_profile_update_model.dart';
 import '../models/doctor_qualification_model.dart';
 import '../models/doctor_registration_model.dart';
+import '../models/professional_status_model.dart';
 
 class DoctorProfileRepositoryImpl implements DoctorProfileRepository {
   DoctorProfileRepositoryImpl({required this.remoteDataSource});
@@ -79,6 +82,8 @@ class DoctorProfileRepositoryImpl implements DoctorProfileRepository {
     Location? professionalLocation,
     double? experienceYears,
     bool? openToOpportunities,
+    List<String>? languages,
+    Map<String, dynamic>? careerPreferences,
   }) async {
     try {
       final response = await remoteDataSource.update(
@@ -92,6 +97,8 @@ class DoctorProfileRepositoryImpl implements DoctorProfileRepository {
           professionalLocation: professionalLocation,
           experienceYears: experienceYears,
           openToOpportunities: openToOpportunities,
+          languages: languages,
+          careerPreferences: careerPreferences,
         ),
       );
       return response.toEntity();
@@ -232,6 +239,84 @@ class DoctorProfileRepositoryImpl implements DoctorProfileRepository {
   Future<void> deleteExperience(String experienceId) async {
     try {
       await remoteDataSource.deleteExperience(experienceId);
+    } on ApiException catch (e) {
+      throw FailureMapper.fromApiException(e);
+    }
+  }
+
+  @override
+  Future<List<DoctorAffiliation>> listAffiliations() async {
+    try {
+      final response = await remoteDataSource.listAffiliations();
+      return response.map((e) => e.toEntity()).toList();
+    } on ApiException catch (e) {
+      throw FailureMapper.fromApiException(e);
+    }
+  }
+
+  @override
+  Future<DoctorAffiliation> addAffiliation({
+    required String hospitalName,
+    required String role,
+    String? startDate,
+    String? endDate,
+    bool isCurrent = false,
+  }) async {
+    try {
+      final response = await remoteDataSource.addAffiliation(
+        DoctorAffiliationModel(
+          hospitalName: hospitalName,
+          role: role,
+          startDate: startDate,
+          endDate: endDate,
+          isCurrent: isCurrent,
+        ),
+      );
+      return response.toEntity();
+    } on ApiException catch (e) {
+      throw FailureMapper.fromApiException(e);
+    }
+  }
+
+  @override
+  Future<void> deleteAffiliation(String affiliationId) async {
+    try {
+      await remoteDataSource.deleteAffiliation(affiliationId);
+    } on ApiException catch (e) {
+      throw FailureMapper.fromApiException(e);
+    }
+  }
+
+  @override
+  Future<ProfessionalStatusModel> getStatus() async {
+    try {
+      return await remoteDataSource.getStatus();
+    } on ApiException catch (e) {
+      throw FailureMapper.fromApiException(e);
+    }
+  }
+
+  @override
+  Future<ProfessionalStatusModel> updateStatus({
+    bool? openToOpportunities,
+    String? careerVisibility,
+  }) async {
+    try {
+      return await remoteDataSource.updateStatus(
+        ProfessionalStatusModel(
+          openToOpportunities: openToOpportunities,
+          careerVisibility: careerVisibility,
+        ),
+      );
+    } on ApiException catch (e) {
+      throw FailureMapper.fromApiException(e);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> getVerificationStatus() async {
+    try {
+      return await remoteDataSource.getVerificationStatus();
     } on ApiException catch (e) {
       throw FailureMapper.fromApiException(e);
     }

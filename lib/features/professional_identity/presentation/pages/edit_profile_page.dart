@@ -4,20 +4,25 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/app_router.dart';
 import '../../../../app/dependency_injection.dart';
+import '../../../../design_system/components/app_card.dart';
 import '../../../../design_system/components/app_empty_view.dart';
 import '../../../../design_system/components/app_loader.dart';
 import '../../../../design_system/components/primary_button.dart';
+import '../../../../design_system/colors/app_colors.dart';
 import '../../../../design_system/spacing/app_spacing.dart';
+import '../../../../design_system/typography/app_typography.dart';
 import '../../domain/entities/doctor_profile_draft.dart';
 import '../bloc/doctor_profile_bloc.dart';
 import '../bloc/doctor_profile_event.dart';
 import '../bloc/doctor_profile_state.dart';
+import '../widgets/photo_upload_section.dart';
 import '../widgets/profile_form_fields.dart';
 
 /// Edit flow for the caller's professional profile.
 ///
 /// Loads the current profile and pre-fills the form; saving dispatches a
-/// partial update and pops back on success.
+/// partial update and pops back on success. Also offers shortcuts to related
+/// profile sections like CME and Availability.
 class EditProfilePage extends StatelessWidget {
   final DoctorProfileBloc? bloc;
 
@@ -65,7 +70,9 @@ class _EditProfileBodyState extends State<_EditProfileBody> {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(SnackBar(content: Text(state.message!)));
-          context.pop();
+          if (state.message == 'Profile updated') {
+            context.pop();
+          }
         } else if (state.status == DoctorProfileStatus.failure &&
             state.failure != null) {
           ScaffoldMessenger.of(context)
@@ -132,10 +139,78 @@ class _EditProfileBodyState extends State<_EditProfileBody> {
           AppSpacing.xs,
           AppSpacing.lg,
         ),
-        child: ProfileFormFields(
-          formKey: _formKey,
-          initial: _draft!,
-          onChanged: (value) => _draft = value,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: PhotoUploadSection(profile: state.profile),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            AppCard(
+              margin: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Related Sections', style: AppTypography.titleMedium),
+                  const SizedBox(height: AppSpacing.xs),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.school_outlined,
+                      color: AppColors.primary,
+                    ),
+                    title: Text(
+                      'CME & Certifications',
+                      style: AppTypography.bodyMedium,
+                    ),
+                    subtitle: Text(
+                      'Credits, certifications and workshops',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right,
+                      color: AppColors.textSecondary,
+                    ),
+                    onTap: () => context.push(AppRouter.cmeRoute),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.event_available_outlined,
+                      color: AppColors.primary,
+                    ),
+                    title: Text(
+                      'Availability & Shifts',
+                      style: AppTypography.bodyMedium,
+                    ),
+                    subtitle: Text(
+                      'Locum schedule and shift requests',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right,
+                      color: AppColors.textSecondary,
+                    ),
+                    onTap: () => context.push(AppRouter.availabilityRoute),
+                  ),
+                ],
+              ),
+            ),
+            ProfileFormFields(
+              formKey: _formKey,
+              initial: _draft!,
+              onChanged: (value) => _draft = value,
+            ),
+          ],
         ),
       ),
     );

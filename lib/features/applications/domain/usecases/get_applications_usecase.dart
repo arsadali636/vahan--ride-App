@@ -1,4 +1,4 @@
-import '../entities/applications_entity.dart';
+import '../entities/job_applications_page.dart';
 import '../repositories/applications_repository.dart';
 
 class GetApplicationsUseCase {
@@ -6,7 +6,15 @@ class GetApplicationsUseCase {
 
   GetApplicationsUseCase(this.repository);
 
-  Future<ApplicationsEntity?> call() async {
-    return await repository.getApplicationsData();
+  Future<JobApplicationsPage> call({
+    String? status,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    return repository.getMyApplications(
+      status: status,
+      page: page,
+      pageSize: pageSize,
+    );
   }
 }

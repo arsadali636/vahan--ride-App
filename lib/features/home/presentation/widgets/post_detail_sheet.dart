@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../app/dependency_injection.dart';
+import '../../../../core/extensions/context_extensions.dart';
 import '../../../../design_system/components/doctor_avatar.dart';
 import '../../../../design_system/colors/app_colors.dart';
 import '../../../../design_system/radius/app_radius.dart';
@@ -22,14 +23,16 @@ import '../../../feed/presentation/bloc/feed_event.dart';
 
 class PostDetailSheet extends StatefulWidget {
   final FeedPost post;
+  final String? currentUserId;
 
-  const PostDetailSheet({super.key, required this.post});
+  const PostDetailSheet({super.key, required this.post, this.currentUserId});
 
   @override
   State<PostDetailSheet> createState() => _PostDetailSheetState();
 }
 
 class _PostDetailSheetState extends State<PostDetailSheet> {
+  late final CommentBloc _commentBloc;
   final TextEditingController _commentController = TextEditingController();
   final FocusNode _commentFocusNode = FocusNode();
   String? _replyToCommentId;
@@ -37,16 +40,34 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
   String? _editingCommentId;
   String? _editingReplyId;
   String? _editingReplyParentId;
+
   String? get currentUserId {
-    final state = context.read<AuthBloc>().state;
-    if (state is AuthAuthenticated) return state.user?.id;
+    if (widget.currentUserId != null) return widget.currentUserId;
+    try {
+      final state = context.readOrNull<AuthBloc>()?.state;
+      if (state is AuthAuthenticated) return state.user?.id;
+    } catch (_) {}
     return null;
   }
 
   @override
+  void initState() {
+    super.initState();
+    _commentBloc = DependencyInjection.instance<CommentBloc>()
+      ..add(CommentStarted(postId: widget.post.id));
+    _commentController.addListener(_onCommentTextChanged);
+  }
+
+  void _onCommentTextChanged() {
+    setState(() {});
+  }
+
+  @override
   void dispose() {
+    _commentController.removeListener(_onCommentTextChanged);
     _commentController.dispose();
     _commentFocusNode.dispose();
+    _commentBloc.close();
     super.dispose();
   }
 
@@ -98,31 +119,32 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
   }
 
   void _submitComment() {
+    final state = _commentBloc.state;
+    if (state.status == CommentStatus.submitting) return;
+
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
 
     if (_editingCommentId != null) {
-      context.read<CommentBloc>().add(
+      _commentBloc.add(
         CommentEdited(commentId: _editingCommentId!, content: text),
       );
       _commentController.clear();
       _clearEditing();
     } else if (_editingReplyId != null) {
-      context.read<CommentBloc>().add(
+      _commentBloc.add(
         CommentReplyEdited(replyId: _editingReplyId!, content: text),
       );
       _commentController.clear();
       _clearEditing();
     } else if (_replyToCommentId != null) {
-      context.read<CommentBloc>().add(
+      _commentBloc.add(
         CommentReplySubmitted(commentId: _replyToCommentId!, content: text),
       );
       _commentController.clear();
       _clearEditing();
     } else {
-      context.read<CommentBloc>().add(
-        CommentSubmitted(postId: widget.post.id, content: text),
-      );
+      _commentBloc.add(CommentSubmitted(postId: widget.post.id, content: text));
       _commentController.clear();
     }
   }
@@ -141,9 +163,7 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              context.read<CommentBloc>().add(
-                CommentDeleted(commentId: commentId),
-              );
+              _commentBloc.add(CommentDeleted(commentId: commentId));
             },
             child: const Text(
               'Delete',
@@ -169,7 +189,7 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              context.read<CommentBloc>().add(
+              _commentBloc.add(
                 CommentReplyDeleted(replyId: replyId, commentId: parentId),
               );
             },
@@ -185,10 +205,8 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) =>
-          DependencyInjection.instance<CommentBloc>()
-            ..add(CommentStarted(postId: widget.post.id)),
+    return BlocProvider.value(
+      value: _commentBloc,
       child: BlocListener<CommentBloc, CommentState>(
         listener: (context, state) {
           if (state.error != null) {
@@ -203,225 +221,310 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
             context.read<CommentBloc>().add(const CommentClearedError());
           }
         },
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.9,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // ── Handle ──
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(top: AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: AppRadius.borderCircular,
-                  ),
-                ),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
               ),
-              // ── Header ──
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.md,
-                ),
-                child: Row(
-                  children: [
-                    Text('Post', style: AppTypography.titleLarge),
-                    const Spacer(),
-                    IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded),
-                      color: AppColors.textSecondary,
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(color: AppColors.border, height: 1),
-
-              // ── Content ──
-              Flexible(
-                child: CustomScrollView(
-                  slivers: [
-                    // ── Post card ──
-                    SliverToBoxAdapter(child: _PostHeader(post: widget.post)),
-                    // ── Comments ──
-                    BlocBuilder<CommentBloc, CommentState>(
-                      builder: (context, state) {
-                        if (state.status == CommentStatus.loading) {
-                          return const SliverFillRemaining(
-                            child: Center(child: CircularProgressIndicator()),
-                          );
-                        }
-                        if (state.comments.isEmpty) {
-                          return SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(AppSpacing.xl),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.chat_bubble_outline_rounded,
-                                      size: 48,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                    const SizedBox(height: AppSpacing.md),
-                                    Text(
-                                      'No comments yet',
-                                      style: AppTypography.titleMedium,
-                                    ),
-                                    const SizedBox(height: AppSpacing.xs),
-                                    Text(
-                                      'Be the first to comment on this post.',
-                                      style: AppTypography.bodyMedium.copyWith(
-                                        color: AppColors.textSecondary,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                        return SliverList(
-                          delegate: SliverChildBuilderDelegate((
-                            context,
-                            index,
-                          ) {
-                            final comment = state.comments[index];
-                            return _CommentTile(
-                              comment: comment,
-                              currentUserId: currentUserId,
-                              onReply: () =>
-                                  _startReply(comment.id, comment.author),
-                              onEdit: () => _startEditComment(
-                                comment.id,
-                                comment.content,
-                              ),
-                              onDelete: () => _deleteComment(comment.id),
-                              onReplyEdit: (reply) => _startEditReply(
-                                reply.id,
-                                comment.id,
-                                reply.content,
-                              ),
-                              onReplyDelete: (reply) =>
-                                  _deleteReply(reply.id, comment.id),
-                            );
-                          }, childCount: state.comments.length),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-
-              // ── Comment input ──
-              Container(
-                decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: AppColors.border)),
-                ),
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_replyToCommentId != null ||
-                        _editingCommentId != null ||
-                        _editingReplyId != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.xs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceMuted,
-                          borderRadius: AppRadius.borderMd,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _editingCommentId != null ||
-                                      _editingReplyId != null
-                                  ? Icons.edit_rounded
-                                  : Icons.reply_rounded,
-                              size: 16,
-                              color: AppColors.textSecondary,
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            Expanded(
-                              child: Text(
-                                _editingCommentId != null
-                                    ? 'Editing comment'
-                                    : _editingReplyId != null
-                                    ? 'Editing reply'
-                                    : 'Replying to $_replyToAuthor',
-                                style: AppTypography.bodySmall.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: _clearEditing,
-                              icon: const Icon(Icons.close_rounded, size: 16),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                            ),
-                          ],
-                        ),
+              child: Column(
+                children: [
+                  // ── Handle ──
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(top: AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: AppRadius.borderCircular,
                       ),
-                    Row(
+                    ),
+                  ),
+                  // ── Header ──
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.md,
+                    ),
+                    child: Row(
                       children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _commentController,
-                            focusNode: _commentFocusNode,
-                            decoration: InputDecoration(
-                              hintText:
-                                  _editingCommentId != null ||
-                                      _editingReplyId != null
-                                  ? 'Edit your comment...'
-                                  : 'Add a comment...',
-                              hintStyle: AppTypography.bodyMedium.copyWith(
-                                color: AppColors.textDisabled,
-                              ),
-                              border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
-                                vertical: AppSpacing.sm,
-                              ),
-                            ),
-                            style: AppTypography.bodyMedium,
-                            maxLines: 3,
-                            minLines: 1,
-                            textInputAction: TextInputAction.send,
-                            onSubmitted: (_) => _submitComment(),
-                          ),
-                        ),
+                        Text('Comments', style: AppTypography.titleLarge),
+                        const Spacer(),
                         IconButton(
-                          onPressed: _submitComment,
-                          icon: Icon(
-                            Icons.send_rounded,
-                            color: _commentController.text.trim().isEmpty
-                                ? AppColors.textDisabled
-                                : AppColors.primary,
-                          ),
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close_rounded),
+                          color: AppColors.textSecondary,
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  const Divider(color: AppColors.border, height: 1),
+
+                  // ── Content ──
+                  Expanded(
+                    child: CustomScrollView(
+                      slivers: [
+                        // ── Post card ──
+                        SliverToBoxAdapter(
+                          child: _PostHeader(post: widget.post),
+                        ),
+                        // ── Comments ──
+                        BlocBuilder<CommentBloc, CommentState>(
+                          builder: (context, state) {
+                            if (state.status == CommentStatus.loading) {
+                              return const SliverFillRemaining(
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              );
+                            }
+                            if (state.status == CommentStatus.failure &&
+                                state.comments.isEmpty) {
+                              return SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.xl,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.error_outline_rounded,
+                                          size: 48,
+                                          color: AppColors.error,
+                                        ),
+                                        const SizedBox(height: AppSpacing.md),
+                                        Text(
+                                          state.error?.message ??
+                                              'Failed to load comments',
+                                          style: AppTypography.titleMedium,
+                                          textAlign: TextAlign.center,
+                                        ),
+                                        const SizedBox(height: AppSpacing.md),
+                                        OutlinedButton.icon(
+                                          onPressed: () =>
+                                              context.read<CommentBloc>().add(
+                                                CommentStarted(
+                                                  postId: widget.post.id,
+                                                ),
+                                              ),
+                                          icon: const Icon(
+                                            Icons.refresh_rounded,
+                                          ),
+                                          label: const Text('Retry'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                            if (state.comments.isEmpty) {
+                              return SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.xl,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.chat_bubble_outline_rounded,
+                                          size: 48,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                        const SizedBox(height: AppSpacing.md),
+                                        Text(
+                                          'No comments yet',
+                                          style: AppTypography.titleMedium,
+                                        ),
+                                        const SizedBox(height: AppSpacing.xs),
+                                        Text(
+                                          'Be the first to comment on this post.',
+                                          style: AppTypography.bodyMedium
+                                              .copyWith(
+                                                color: AppColors.textSecondary,
+                                              ),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                            return SliverList(
+                              delegate: SliverChildBuilderDelegate((
+                                context,
+                                index,
+                              ) {
+                                final comment = state.comments[index];
+                                return _CommentTile(
+                                  comment: comment,
+                                  currentUserId: currentUserId,
+                                  onReply: () =>
+                                      _startReply(comment.id, comment.author),
+                                  onEdit: () => _startEditComment(
+                                    comment.id,
+                                    comment.content,
+                                  ),
+                                  onDelete: () => _deleteComment(comment.id),
+                                  onReplyEdit: (reply) => _startEditReply(
+                                    reply.id,
+                                    comment.id,
+                                    reply.content,
+                                  ),
+                                  onReplyDelete: (reply) =>
+                                      _deleteReply(reply.id, comment.id),
+                                );
+                              }, childCount: state.comments.length),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // ── Comment input ──
+                  Container(
+                    decoration: const BoxDecoration(
+                      border: Border(top: BorderSide(color: AppColors.border)),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_replyToCommentId != null ||
+                            _editingCommentId != null ||
+                            _editingReplyId != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.xs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceMuted,
+                              borderRadius: AppRadius.borderMd,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _editingCommentId != null ||
+                                          _editingReplyId != null
+                                      ? Icons.edit_rounded
+                                      : Icons.reply_rounded,
+                                  size: 16,
+                                  color: AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Expanded(
+                                  child: Text(
+                                    _editingCommentId != null
+                                        ? 'Editing comment'
+                                        : _editingReplyId != null
+                                        ? 'Editing reply'
+                                        : 'Replying to $_replyToAuthor',
+                                    style: AppTypography.bodySmall.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: _clearEditing,
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _commentController,
+                                focusNode: _commentFocusNode,
+                                decoration: InputDecoration(
+                                  hintText:
+                                      _editingCommentId != null ||
+                                          _editingReplyId != null
+                                      ? 'Edit your comment...'
+                                      : 'Add a comment...',
+                                  hintStyle: AppTypography.bodyMedium.copyWith(
+                                    color: AppColors.textDisabled,
+                                  ),
+                                  border: InputBorder.none,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.sm,
+                                  ),
+                                ),
+                                style: AppTypography.bodyMedium,
+                                maxLines: 3,
+                                minLines: 1,
+                                textInputAction: TextInputAction.send,
+                                onSubmitted: (_) => _submitComment(),
+                              ),
+                            ),
+                            BlocBuilder<CommentBloc, CommentState>(
+                              builder: (context, state) {
+                                final isSubmitting =
+                                    state.status == CommentStatus.submitting;
+                                return IconButton(
+                                  onPressed:
+                                      isSubmitting ||
+                                          _commentController.text.trim().isEmpty
+                                      ? null
+                                      : _submitComment,
+                                  icon: isSubmitting
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : Icon(
+                                          Icons.send_rounded,
+                                          color:
+                                              _commentController.text
+                                                  .trim()
+                                                  .isEmpty
+                                              ? AppColors.textDisabled
+                                              : AppColors.primary,
+                                        ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

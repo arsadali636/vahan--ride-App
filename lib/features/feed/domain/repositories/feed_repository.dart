@@ -62,4 +62,10 @@ abstract class FeedRepository {
 
   /// Deletes a comment.
   Future<bool> deleteComment({required String commentId});
+
+  /// Fetches persistent bookmarked post IDs for the authenticated doctor.
+  Future<Set<String>> getBookmarkedPostIds({required String userId});
+
+  /// Toggles persistent bookmark state for a post.
+  Future<bool> toggleBookmark({required String userId, required String postId});
 }

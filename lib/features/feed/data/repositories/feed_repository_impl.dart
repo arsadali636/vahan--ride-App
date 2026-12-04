@@ -2,16 +2,27 @@ import 'dart:io';
 
 import '../../../../core/errors/error_mapper.dart';
 import '../../../../core/errors/exceptions.dart';
+import '../../../../core/errors/failures.dart';
+import '../../../../core/storage/secure_storage_service.dart';
 import '../../domain/entities/comment.dart';
 import '../../domain/entities/comment_reply.dart';
 import '../../domain/entities/feed_post.dart';
 import '../../domain/repositories/feed_repository.dart';
+import '../datasources/feed_bookmark_local_data_source.dart';
 import '../datasources/feed_remote_data_source.dart';
 
 class FeedRepositoryImpl implements FeedRepository {
-  FeedRepositoryImpl({required this.remoteDataSource});
+  FeedRepositoryImpl({
+    required this.remoteDataSource,
+    FeedBookmarkLocalDataSource? bookmarkLocalDataSource,
+  }) : _bookmarkLocalDataSource =
+           bookmarkLocalDataSource ??
+           FeedBookmarkLocalDataSourceImpl(
+             secureStorage: SecureStorageServiceImpl(),
+           );
 
   final FeedRemoteDataSource remoteDataSource;
+  final FeedBookmarkLocalDataSource _bookmarkLocalDataSource;
   bool _hasMore = false;
 
   @override
@@ -31,6 +42,8 @@ class FeedRepositoryImpl implements FeedRepository {
       return response.toEntities();
     } on ApiException catch (e) {
       throw FailureMapper.fromApiException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
     }
   }
 
@@ -54,6 +67,8 @@ class FeedRepositoryImpl implements FeedRepository {
       );
     } on ApiException catch (e) {
       throw FailureMapper.fromApiException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
     }
   }
 
@@ -64,6 +79,8 @@ class FeedRepositoryImpl implements FeedRepository {
       return (liked: response.liked, count: response.count);
     } on ApiException catch (e) {
       throw FailureMapper.fromApiException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
     }
   }
 
@@ -88,6 +105,8 @@ class FeedRepositoryImpl implements FeedRepository {
       );
     } on ApiException catch (e) {
       throw FailureMapper.fromApiException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
     }
   }
 
@@ -97,6 +116,8 @@ class FeedRepositoryImpl implements FeedRepository {
       return await remoteDataSource.deletePost(postId: postId);
     } on ApiException catch (e) {
       throw FailureMapper.fromApiException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
     }
   }
 
@@ -107,6 +128,8 @@ class FeedRepositoryImpl implements FeedRepository {
       return response.toEntities();
     } on ApiException catch (e) {
       throw FailureMapper.fromApiException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
     }
   }
 
@@ -123,6 +146,8 @@ class FeedRepositoryImpl implements FeedRepository {
       return response.toEntity();
     } on ApiException catch (e) {
       throw FailureMapper.fromApiException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
     }
   }
 
@@ -139,6 +164,8 @@ class FeedRepositoryImpl implements FeedRepository {
       return response.toEntity();
     } on ApiException catch (e) {
       throw FailureMapper.fromApiException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
     }
   }
 
@@ -155,6 +182,8 @@ class FeedRepositoryImpl implements FeedRepository {
       return (success: result.success, content: result.content);
     } on ApiException catch (e) {
       throw FailureMapper.fromApiException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
     }
   }
 
@@ -164,6 +193,21 @@ class FeedRepositoryImpl implements FeedRepository {
       return await remoteDataSource.deleteComment(commentId: commentId);
     } on ApiException catch (e) {
       throw FailureMapper.fromApiException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
     }
+  }
+
+  @override
+  Future<Set<String>> getBookmarkedPostIds({required String userId}) async {
+    return _bookmarkLocalDataSource.getBookmarkedPostIds(userId);
+  }
+
+  @override
+  Future<bool> toggleBookmark({
+    required String userId,
+    required String postId,
+  }) async {
+    return _bookmarkLocalDataSource.toggleBookmark(userId, postId);
   }
 }

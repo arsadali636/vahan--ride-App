@@ -72,7 +72,8 @@ class _DoctorProfileBodyState extends State<_DoctorProfileBody> {
           }
         },
         builder: (context, state) {
-          if (state.status == DoctorProfileStatus.failure) {
+          if (state.status == DoctorProfileStatus.failure &&
+              !state.hasProfile) {
             return AppErrorView(
               title: 'Could not load your profile',
               message: state.failure?.message,

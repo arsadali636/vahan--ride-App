@@ -1,4 +1,4 @@
-import '../entities/availability_entity.dart';
+import '../entities/availability_item.dart';
 import '../repositories/availability_repository.dart';
 
 class GetAvailabilityUseCase {
@@ -6,7 +6,7 @@ class GetAvailabilityUseCase {
 
   GetAvailabilityUseCase(this.repository);
 
-  Future<AvailabilityEntity?> call() async {
-    return await repository.getAvailabilityData();
+  Future<List<AvailabilityItem>> call({bool? isActive}) {
+    return repository.listMyAvailabilities(isActive: isActive);
   }
 }

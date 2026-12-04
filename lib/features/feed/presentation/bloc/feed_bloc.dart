@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities/feed_post.dart';
+import '../../domain/usecases/bookmark_usecases.dart';
 import '../../domain/usecases/get_feed_posts_usecase.dart';
 import '../../domain/usecases/post_management_usecases.dart';
 import 'feed_event.dart';
@@ -14,12 +15,16 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     required this.likePost,
     required this.editPost,
     required this.deletePost,
+    this.getBookmarkedPostIds,
+    this.toggleBookmarkPost,
   }) : _currentPosts = [],
        super(const FeedState()) {
     on<FeedStarted>(_onStarted);
     on<FeedLoadMoreRequested>(_onLoadMoreRequested);
     on<FeedRefreshRequested>(_onRefreshRequested);
+    on<FeedCategoryChanged>(_onCategoryChanged);
     on<FeedPostLiked>(_onPostLiked);
+    on<FeedPostBookmarkToggled>(_onBookmarkToggled);
     on<FeedPostEdited>(_onFeedPostEdited);
     on<FeedPostDeleted>(_onFeedPostDeleted);
   }
@@ -31,11 +36,19 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
   final LikePost likePost;
   final EditPost editPost;
   final DeletePost deletePost;
+  final GetBookmarkedPostIds? getBookmarkedPostIds;
+  final ToggleBookmarkPost? toggleBookmarkPost;
 
   final List<FeedPost> _currentPosts;
 
   Future<void> _onStarted(FeedStarted event, Emitter<FeedState> emit) async {
     emit(state.copyWith(status: FeedStatus.loading, clearError: true));
+    if (event.userId != null && getBookmarkedPostIds != null) {
+      try {
+        final bookmarks = await getBookmarkedPostIds!(userId: event.userId!);
+        emit(state.copyWith(bookmarkedPostIds: bookmarks));
+      } catch (_) {}
+    }
     await _fetchPage(emit, page: 1);
   }
 
@@ -58,7 +71,17 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     Emitter<FeedState> emit,
   ) async {
     emit(state.copyWith(status: FeedStatus.refreshing));
+    if (event.userId != null && getBookmarkedPostIds != null) {
+      try {
+        final bookmarks = await getBookmarkedPostIds!(userId: event.userId!);
+        emit(state.copyWith(bookmarkedPostIds: bookmarks));
+      } catch (_) {}
+    }
     await _fetchPage(emit, page: 1);
+  }
+
+  void _onCategoryChanged(FeedCategoryChanged event, Emitter<FeedState> emit) {
+    emit(state.copyWith(selectedCategory: event.category));
   }
 
   Future<void> _onPostLiked(
@@ -103,6 +126,35 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     }
   }
 
+  Future<void> _onBookmarkToggled(
+    FeedPostBookmarkToggled event,
+    Emitter<FeedState> emit,
+  ) async {
+    final current = Set<String>.from(state.bookmarkedPostIds);
+    final isCurrentlyBookmarked = current.contains(event.postId);
+    if (isCurrentlyBookmarked) {
+      current.remove(event.postId);
+    } else {
+      current.add(event.postId);
+    }
+    emit(state.copyWith(bookmarkedPostIds: current));
+
+    if (toggleBookmarkPost != null && event.userId != null) {
+      try {
+        await toggleBookmarkPost!(userId: event.userId!, postId: event.postId);
+      } catch (_) {
+        // Revert on error
+        final reverted = Set<String>.from(state.bookmarkedPostIds);
+        if (isCurrentlyBookmarked) {
+          reverted.add(event.postId);
+        } else {
+          reverted.remove(event.postId);
+        }
+        emit(state.copyWith(bookmarkedPostIds: reverted));
+      }
+    }
+  }
+
   Future<void> _onFeedPostEdited(
     FeedPostEdited event,
     Emitter<FeedState> emit,
@@ -142,12 +194,13 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
       _currentPosts.removeWhere((p) => p.id == event.postId);
       emit(
         state.copyWith(
-          status: FeedStatus.loaded,
+          status: _currentPosts.isEmpty ? FeedStatus.empty : FeedStatus.loaded,
           posts: List.unmodifiable(_currentPosts),
+          clearError: true,
         ),
       );
     } on Failure catch (e) {
-      emit(state.copyWith(error: e, clearError: true));
+      emit(state.copyWith(error: e));
     }
   }
 

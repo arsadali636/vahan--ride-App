@@ -8,7 +8,6 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../app/dependency_injection.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/models/user_model.dart';
-import '../../../../core/utils/url_utils.dart';
 import '../../../../design_system/colors/app_colors.dart';
 import '../../../../design_system/components/doctor_avatar.dart';
 import '../../../../design_system/radius/app_radius.dart';
@@ -21,6 +20,7 @@ import '../../../feed/presentation/bloc/feed_event.dart';
 import '../../../feed/presentation/bloc/post_composer_bloc.dart';
 import '../../../feed/presentation/bloc/post_composer_event.dart';
 import '../../../feed/presentation/bloc/post_composer_state.dart';
+import '../../../professional_identity/presentation/bloc/doctor_profile_bloc.dart';
 
 /// Supported post types aligning with the backend OpenAPI specification:
 /// UPDATE (default) | CASE | ARTICLE | PHOTO
@@ -73,8 +73,16 @@ enum _PostTypeOption {
 class PostComposerSheet extends StatefulWidget {
   final String? initialPostType;
   final PostComposerBloc? composerBloc;
+  final FeedBloc? feedBloc;
+  final VoidCallback? onPostCreated;
 
-  const PostComposerSheet({super.key, this.initialPostType, this.composerBloc});
+  const PostComposerSheet({
+    super.key,
+    this.initialPostType,
+    this.composerBloc,
+    this.feedBloc,
+    this.onPostCreated,
+  });
 
   @override
   State<PostComposerSheet> createState() => _PostComposerSheetState();
@@ -124,7 +132,7 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
   }
 
   UserModel? get _user {
-    final state = context.read<AuthBloc>().state;
+    final state = context.readOrNull<AuthBloc>()?.state;
     if (state is AuthAuthenticated) return state.user;
     return null;
   }
@@ -318,9 +326,14 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
       listenWhen: (prev, curr) => curr.status != prev.status,
       listener: (context, state) {
         if (state.status == PostComposerStatus.success) {
-          Navigator.of(context).pop();
-          context.readOrNull<FeedBloc>()?.add(const FeedRefreshRequested());
-          ScaffoldMessenger.of(context)
+          final feedBloc = widget.feedBloc ?? context.readOrNull<FeedBloc>();
+          final messenger = ScaffoldMessenger.of(context);
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          }
+          widget.onPostCreated?.call();
+          feedBloc?.add(FeedRefreshRequested(userId: _user?.id));
+          messenger
             ..hideCurrentSnackBar()
             ..showSnackBar(
               const SnackBar(
@@ -393,7 +406,13 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
 
                     // User Avatar
                     DoctorAvatar(
-                      photoUrl: UrlUtils.resolveUrl(user?.profileImage),
+                      photoUrl:
+                          context
+                              .watch<DoctorProfileBloc?>()
+                              ?.state
+                              .profile
+                              ?.photoFileId ??
+                          user?.profileImage,
                       firstName: firstName,
                       lastName: lastName,
                       size: 38,

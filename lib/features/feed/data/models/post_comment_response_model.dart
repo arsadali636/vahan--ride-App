@@ -33,7 +33,7 @@ class PostCommentResponseModel extends Equatable {
       photo: json['photo'] as String?,
       content: json['content'] as String? ?? '',
       createdAt: json['created_at'] as String? ?? '',
-      count: json['comment_count'] as int? ?? 0,
+      count: (json['count'] ?? json['comment_count']) as int? ?? 0,
     );
   }
 

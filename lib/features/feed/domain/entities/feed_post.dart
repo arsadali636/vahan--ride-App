@@ -19,6 +19,10 @@ class FeedPost extends Equatable {
   final bool isMine;
   final bool piiFlagged;
   final String createdAt;
+  final String? specialty;
+  final String? hospital;
+  final bool isVerified;
+  final bool isBookmarked;
 
   const FeedPost({
     required this.id,
@@ -38,6 +42,10 @@ class FeedPost extends Equatable {
     required this.isMine,
     this.piiFlagged = false,
     required this.createdAt,
+    this.specialty,
+    this.hospital,
+    this.isVerified = false,
+    this.isBookmarked = false,
   });
 
   FeedPost copyWith({
@@ -60,6 +68,10 @@ class FeedPost extends Equatable {
     bool? isMine,
     bool? piiFlagged,
     String? createdAt,
+    String? specialty,
+    String? hospital,
+    bool? isVerified,
+    bool? isBookmarked,
   }) {
     return FeedPost(
       id: id ?? this.id,
@@ -79,6 +91,10 @@ class FeedPost extends Equatable {
       isMine: isMine ?? this.isMine,
       piiFlagged: piiFlagged ?? this.piiFlagged,
       createdAt: createdAt ?? this.createdAt,
+      specialty: specialty ?? this.specialty,
+      hospital: hospital ?? this.hospital,
+      isVerified: isVerified ?? this.isVerified,
+      isBookmarked: isBookmarked ?? this.isBookmarked,
     );
   }
 
@@ -101,5 +117,9 @@ class FeedPost extends Equatable {
     isMine,
     piiFlagged,
     createdAt,
+    specialty,
+    hospital,
+    isVerified,
+    isBookmarked,
   ];
 }

@@ -8,6 +8,7 @@ class CreatePostResponseModel extends Equatable {
   final String postType;
   final String content;
   final String? image;
+  final bool piiFlagged;
   final String createdAt;
 
   const CreatePostResponseModel({
@@ -17,6 +18,7 @@ class CreatePostResponseModel extends Equatable {
     required this.postType,
     required this.content,
     this.image,
+    this.piiFlagged = false,
     required this.createdAt,
   });
 
@@ -28,6 +30,7 @@ class CreatePostResponseModel extends Equatable {
       postType: json['post_type'] as String? ?? '',
       content: json['content'] as String? ?? '',
       image: json['image'] as String?,
+      piiFlagged: json['pii_flagged'] as bool? ?? false,
       createdAt: json['created_at'] as String? ?? '',
     );
   }
@@ -40,6 +43,7 @@ class CreatePostResponseModel extends Equatable {
     postType,
     content,
     image,
+    piiFlagged,
     createdAt,
   ];
 }

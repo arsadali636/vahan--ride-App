@@ -55,6 +55,7 @@ void main() {
     return DoctorNetworkBloc(
       searchDoctors: SearchDoctors(repository),
       getDoctorProfile: GetPublicDoctorProfile(repository),
+      repository: repository,
     );
   }
 
@@ -304,8 +305,8 @@ void main() {
       await pumpBloc(tester);
 
       await tester.tap(find.text('Connect'));
-      await tester.pump();
-      expect(find.text('Connections is not available yet'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Pending'), findsOneWidget);
 
       await tester.tap(find.text('Follow'));
       await tester.pump();

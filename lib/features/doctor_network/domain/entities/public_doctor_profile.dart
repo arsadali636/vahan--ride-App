@@ -12,6 +12,7 @@ import '../../../professional_identity/domain/entities/location.dart';
 /// priority over convenience.
 class PublicDoctorProfile extends Equatable {
   final String id;
+  final String? userId;
   final String fullName;
   final String firstName;
   final String lastName;
@@ -28,6 +29,7 @@ class PublicDoctorProfile extends Equatable {
 
   const PublicDoctorProfile({
     required this.id,
+    this.userId,
     required this.fullName,
     required this.firstName,
     required this.lastName,
@@ -52,6 +54,7 @@ class PublicDoctorProfile extends Equatable {
   @override
   List<Object?> get props => [
     id,
+    userId,
     fullName,
     firstName,
     lastName,

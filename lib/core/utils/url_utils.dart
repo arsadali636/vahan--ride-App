@@ -32,6 +32,10 @@ class UrlUtils {
       final portSuffix = uri.hasPort ? ':${uri.port}' : '';
       final origin = '${uri.scheme}://${uri.host}$portSuffix';
 
+      if (RegExp(r'^[0-9a-fA-F-]{32,36}$').hasMatch(trimmed)) {
+        return '$origin/api/v1/files/$trimmed/';
+      }
+
       if (trimmed.startsWith('/')) {
         return '$origin$trimmed';
       }

@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Availability Exchange — DocConnect</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --blue: #0a66c2; --blue-dark: #004182; --green: #057642;
+      --bg: #f3f2ef; --white: #fff; --text: #000000e6;
+      --muted: #00000099; --border: #0000001a; --card: #fff;
+      --red: #cc1016; --orange: #e16b00;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+    a { text-decoration: none; color: inherit; }
+
+    /* NAV */
+    .nav { background: var(--white); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 200; height: 52px; display: flex; align-items: center; padding: 0 16px; gap: 8px; }
+    .nav-logo { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 20px; color: var(--blue); margin-right: 8px; }
+    .nav-logo-icon { width: 34px; height: 34px; background: var(--blue); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 16px; }
+    .nav-search { flex: 1; max-width: 280px; position: relative; }
+    .nav-search input { width: 100%; padding: 6px 12px 6px 36px; border: none; background: #eef3f8; border-radius: 4px; font-size: 14px; outline: none; }
+    .nav-search input:focus { background: #fff; box-shadow: 0 0 0 1px var(--blue); }
+    .nav-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; }
+    .nav-links { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+    .nav-link { display: flex; flex-direction: column; align-items: center; padding: 4px 12px; border-radius: 4px; color: var(--muted); font-size: 11px; gap: 2px; cursor: pointer; border: none; background: none; transition: color 0.15s; min-width: 60px; }
+    .nav-link:hover, .nav-link.active { color: var(--text); }
+    .nav-link .icon { font-size: 20px; }
+    .nav-link.active { border-bottom: 2px solid var(--text); border-radius: 0; }
+    .nav-divider { width: 1px; height: 32px; background: var(--border); margin: 0 4px; }
+    .nav-btn { padding: 5px 16px; border-radius: 16px; font-size: 14px; font-weight: 600; cursor: pointer; border: 1.5px solid var(--blue); color: var(--blue); background: none; transition: all 0.15s; }
+    .nav-btn:hover { background: #eef3f8; }
+    .nav-btn-fill { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .nav-btn-fill:hover { background: var(--blue-dark); }
+
+    /* PROFILE DROPDOWN */
+    .nav-profile { position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer; padding: 4px 8px; border-radius: 4px; min-width: 60px; }
+    .nav-profile:hover { background: #f3f2ef; }
+    .nav-profile-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--blue); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 13px; overflow: hidden; }
+    .nav-profile-label { font-size: 11px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 2px; }
+    .nav-profile-label svg { width: 10px; height: 10px; }
+    .profile-dropdown { display: none; position: absolute; top: calc(100% + 4px); right: 0; background: var(--white); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); min-width: 220px; z-index: 300; overflow: hidden; }
+    .nav-profile:hover .profile-dropdown, .nav-profile:focus-within .profile-dropdown { display: block; }
+    .profile-dropdown-header { padding: 16px; display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--border); }
+    .profile-dropdown-avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--blue); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 22px; flex-shrink: 0; overflow: hidden; }
+    .profile-dropdown-name { font-weight: 700; font-size: 14px; }
+    .profile-dropdown-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .profile-dropdown-btn { display: block; margin: 12px 16px; padding: 5px 0; border-radius: 16px; border: 1.5px solid var(--blue); color: var(--blue); font-size: 13px; font-weight: 600; text-align: center; transition: background 0.15s; }
+    .profile-dropdown-btn:hover { background: #eef3f8; }
+    .profile-dropdown-divider { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+    .profile-dropdown-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; font-size: 13px; color: var(--text); transition: background 0.15s; }
+    .profile-dropdown-item:hover { background: #f3f2ef; }
+    .profile-dropdown-item .item-icon { font-size: 16px; width: 20px; text-align: center; }
+
+    /* LAYOUT */
+    .layout { max-width: 1128px; margin: 0 auto; padding: 24px 16px; display: grid; grid-template-columns: 225px 1fr 300px; gap: 24px; }
+    .layout-2col { grid-template-columns: 225px 1fr; }
+    .layout-1col { grid-template-columns: 1fr; max-width: 700px; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .sidebar-left, .sidebar-right { display: none; } }
+
+    /* CARD */
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .card-body { padding: 16px; }
+    .card-title { font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+
+    /* PROFILE CARD (left sidebar) */
+    .profile-card-banner { height: 56px; background: linear-gradient(135deg, #0a66c2, #004182); }
+    .profile-card-avatar { width: 72px; height: 72px; border-radius: 50%; border: 3px solid #fff; background: #ccc; margin: -36px 0 0 16px; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: #fff; overflow: hidden; }
+    .profile-card-info { padding: 8px 16px 16px; }
+    .profile-card-name { font-weight: 700; font-size: 15px; margin-top: 4px; }
+    .profile-card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .profile-card-divider { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+    .profile-card-stat { display: flex; justify-content: space-between; font-size: 12px; padding: 4px 0; }
+    .profile-card-stat span:last-child { font-weight: 700; color: var(--blue); }
+    .profile-card-premium { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 13px; font-weight: 600; color: #915907; border-top: 1px solid var(--border); }
+
+    /* FEED */
+    .post-box { padding: 12px 16px; display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--border); }
+    .post-box-avatar { width: 48px; height: 48px; border-radius: 50%; background: #0a66c2; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 18px; flex-shrink: 0; }
+    .post-box-input { flex: 1; padding: 10px 16px; border: 1.5px solid var(--border); border-radius: 24px; font-size: 14px; color: var(--muted); cursor: pointer; background: none; text-align: left; }
+    .post-box-input:hover { background: #f3f2ef; border-color: #000; }
+    .post-actions { display: flex; padding: 4px 16px 8px; gap: 4px; }
+    .post-action-btn { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 4px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border: none; background: none; flex: 1; justify-content: center; }
+    .post-action-btn:hover { background: #f3f2ef; color: var(--text); }
+
+    /* POST CARD */
+    .post { border-bottom: 1px solid var(--border); }
+    .post:last-child { border-bottom: none; }
+    .post-header { display: flex; gap: 8px; padding: 12px 16px 0; align-items: flex-start; }
+    .post-avatar { width: 48px; height: 48px; border-radius: 50%; background: #0a66c2; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 18px; flex-shrink: 0; }
+    .post-meta { flex: 1; }
+    .post-author { font-weight: 700; font-size: 14px; }
+    .post-author-sub { font-size: 12px; color: var(--muted); }
+    .post-time { font-size: 12px; color: var(--muted); }
+    .post-content { padding: 8px 16px 12px; font-size: 14px; line-height: 1.5; }
+    .post-tag { display: inline-block; background: #e8f0fe; color: var(--blue); padding: 2px 8px; border-radius: 12px; font-size: 12px; margin: 2px; }
+    .post-stats { padding: 4px 16px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; border-top: 1px solid var(--border); }
+    .post-reactions { display: flex; gap: 4px; padding: 4px 8px; border-top: 1px solid var(--border); }
+    .post-reaction-btn { display: flex; align-items: center; gap: 4px; padding: 8px 12px; border-radius: 4px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border: none; background: none; flex: 1; justify-content: center; }
+    .post-reaction-btn:hover { background: #f3f2ef; color: var(--blue); }
+    .post-reaction-liked { color: var(--blue); font-weight: 700; }
+    .post-reaction-liked:hover { color: var(--blue-dark); }
+
+    /* REACTION EMOJI PICKER */
+    .reaction-picker { display:none; position:absolute; bottom:44px; left:0; background:#fff; border:1px solid var(--border); border-radius:24px; box-shadow:0 4px 20px rgba(0,0,0,0.18); padding:6px 10px; gap:4px; z-index:200; white-space:nowrap; }
+    .reaction-picker.open { display:flex; }
+    .reaction-emoji { font-size:24px; cursor:pointer; padding:4px; border-radius:50%; transition:transform 0.15s; line-height:1; }
+    .reaction-emoji:hover { transform:scale(1.4) translateY(-4px); }
+    .reaction-wrap { position:relative; flex:1; display:flex; justify-content:center; }
+
+    /* POST 3-DOT MENU */
+    .post-menu-btn { background: none; border: none; cursor: pointer; font-size: 20px; color: var(--muted); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; line-height: 1; }
+    .post-menu-btn:hover { background: #f3f2ef; color: var(--text); }
+    .post-menu-dropdown { display: none; position: absolute; right: 0; top: 40px; background: var(--white); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); min-width: 180px; z-index: 100; overflow: hidden; }
+    .post-menu-dropdown.open { display: block; }
+    .post-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 16px; font-size: 14px; background: none; border: none; cursor: pointer; text-align: left; color: var(--text); }
+    .post-menu-item:hover { background: #f3f2ef; }
+    .post-menu-item-danger { color: var(--red); }
+    .post-menu-item-danger:hover { background: #fce8e6; }
+
+    /* JOB CARD */
+    .job-card { padding: 16px; border-bottom: 1px solid var(--border); display: flex; gap: 12px; }
+    .job-card:last-child { border-bottom: none; }
+    .job-logo { width: 48px; height: 48px; border-radius: 4px; background: #eef3f8; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+    .job-info { flex: 1; }
+    .job-title { font-weight: 700; font-size: 14px; color: var(--blue); }
+    .job-title:hover { text-decoration: underline; }
+    .job-hospital { font-size: 13px; color: var(--text); }
+    .job-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .job-badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; margin-top: 4px; }
+    .badge-urgent { background: #fce8e6; color: var(--red); }
+    .badge-locum { background: #e6f4ea; color: var(--green); }
+    .badge-fulltime { background: #e8f0fe; color: var(--blue); }
+    .badge-verified { background: #e6f4ea; color: var(--green); }
+    .badge-pending { background: #fff3e0; color: var(--orange); }
+    .badge-unverified { background: #f3f2ef; color: var(--muted); }
+
+    /* DOCTOR CARD */
+    .doctor-card { padding: 16px; border-bottom: 1px solid var(--border); display: flex; gap: 12px; align-items: flex-start; }
+    .doctor-card:last-child { border-bottom: none; }
+    .doctor-avatar { width: 56px; height: 56px; border-radius: 50%; background: #0a66c2; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 20px; flex-shrink: 0; }
+    .doctor-info { flex: 1; }
+    .doctor-name { font-weight: 700; font-size: 14px; color: var(--blue); }
+    .doctor-spec { font-size: 13px; color: var(--text); }
+    .doctor-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .connect-btn { padding: 5px 16px; border-radius: 16px; border: 1.5px solid var(--blue); color: var(--blue); font-size: 13px; font-weight: 600; background: none; cursor: pointer; white-space: nowrap; }
+    .connect-btn:hover { background: #eef3f8; }
+
+    /* BUTTONS */
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 16px; border-radius: 16px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: var(--blue-dark); }
+    .btn-outline { background: none; color: var(--blue); border: 1.5px solid var(--blue); }
+    .btn-outline:hover { background: #eef3f8; }
+    .btn-sm { padding: 4px 12px; font-size: 13px; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover { background: #045d32; }
+
+    /* SECTION HEADER */
+    .section-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .section-header h2 { font-size: 16px; font-weight: 700; }
+    .see-all { font-size: 13px; color: var(--blue); font-weight: 600; }
+    .see-all:hover { text-decoration: underline; }
+
+    /* TABS */
+    .tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--white); }
+    .tab { padding: 12px 20px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; }
+    .tab:hover { color: var(--text); background: #f3f2ef; }
+    .tab.active { color: var(--text); border-bottom-color: var(--text); }
+
+    /* FILTER BAR */
+    .filter-bar { display: flex; gap: 8px; padding: 12px 16px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+    .filter-chip { padding: 4px 12px; border-radius: 16px; border: 1px solid var(--border); font-size: 13px; cursor: pointer; background: var(--white); color: var(--text); transition: all 0.15s; }
+    .filter-chip:hover, .filter-chip.active { background: #000; color: #fff; border-color: #000; }
+
+    /* AVAILABILITY CARD */
+    .avail-card { padding: 16px; border-bottom: 1px solid var(--border); }
+    .avail-card:last-child { border-bottom: none; }
+    .avail-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .avail-type { font-weight: 700; font-size: 14px; }
+    .avail-dates { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .avail-slots { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .slot-chip { padding: 3px 10px; border-radius: 12px; background: #eef3f8; color: var(--blue); font-size: 12px; font-weight: 500; }
+
+    /* STATS ROW */
+    .stats-row { display: flex; gap: 0; border-top: 1px solid var(--border); }
+    .stat-box { flex: 1; padding: 12px; text-align: center; border-right: 1px solid var(--border); }
+    .stat-box:last-child { border-right: none; }
+    .stat-num { font-size: 20px; font-weight: 800; color: var(--blue); }
+    .stat-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* EMPTY STATE */
+    .empty-state { text-align: center; padding: 48px 24px; color: var(--muted); }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-state p { font-size: 14px; }
+
+    /* NOTIFICATION DOT */
+    .notif-dot { width: 8px; height: 8px; background: var(--red); border-radius: 50%; position: absolute; top: 2px; right: 8px; }
+
+    /* MODAL OVERLAY */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 500; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--white); border-radius: 8px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+    .modal-header h3 { font-size: 18px; font-weight: 700; }
+    .modal-close { font-size: 20px; cursor: pointer; color: var(--muted); background: none; border: none; }
+    .modal-body { padding: 20px; }
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .form-input { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 4px; font-size: 14px; outline: none; }
+    .form-input:focus { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+    .form-select { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 4px; font-size: 14px; background: var(--white); }
+    .form-textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 4px; font-size: 14px; resize: vertical; min-height: 80px; }
+    .modal-footer { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* TOAST */
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 10px 20px; border-radius: 4px; font-size: 14px; z-index: 999; display: none; }
+    .toast.show { display: block; animation: fadeInUp 0.3s ease; }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+
+    /* SCROLLBAR */
+    ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <a href="/" class="nav-logo">
+    <div class="nav-logo-icon">D</div>
+    DocConnect
+  </a>
+  <div class="nav-search">
+    <span class="nav-search-icon">🔍</span>
+    <input type="text" placeholder="Search doctors, jobs, hospitals..." id="globalSearch" onkeydown="if(event.key==='Enter') doSearch(this.value)"/>
+  </div>
+  <div class="nav-links">
+    <a href="/" class="nav-link ">
+      <span class="icon">🏠</span> Home
+    </a>
+    <a href="/network/" class="nav-link ">
+      <span class="icon">👥</span> Network
+    </a>
+    <a href="/jobs/" class="nav-link ">
+      <span class="icon">💼</span> Jobs
+    </a>
+    <a href="/availability/" class="nav-link active">
+      <span class="icon">📅</span> Availability
+    </a>
+    <a href="/messaging/" class="nav-link " style="position:relative">
+      <span class="icon">💬</span> Messages
+      
+      <span id="msgBadge" style="display:none;position:absolute;top:2px;right:6px;background:var(--red);color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;font-weight:700;align-items:center;justify-content:center"></span>
+      
+    </a>
+    <a href="/notifications/" class="nav-link " style="position:relative">
+      <span class="icon">🔔</span> Alerts
+      
+      <span id="notifBadge" style="display:none;position:absolute;top:2px;right:6px;background:var(--red);color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;font-weight:700;align-items:center;justify-content:center"></span>
+      
+    </a>
+    <div class="nav-divider"></div>
+    
+      
+        
+        
+        <div class="nav-profile" tabindex="0">
+          <a href="/profile/me/" style="display:contents">
+            <div class="nav-profile-avatar" >A</div>
+            <div class="nav-profile-label">Me <svg viewBox="0 0 10 6" fill="currentColor"><path d="M0 0l5 6 5-6z"/></svg></div>
+          </a>
+          <div class="profile-dropdown">
+            <a href="/profile/me/" style="display:block;text-decoration:none;color:inherit">
+            <div class="profile-dropdown-header">
+              <div class="profile-dropdown-avatar" >A</div>
+              <div>
+                <div class="profile-dropdown-name">Dr. Arjun Sharma</div>
+                <div class="profile-dropdown-sub">Cardiologist · AIIMS Delhi · 12 yrs</div>
+              </div>
+            </div>
+            </a>
+            <a href="/profile/me/" class="profile-dropdown-btn">View Profile</a>
+            <hr class="profile-dropdown-divider">
+            <a href="/profile/me/edit/" class="profile-dropdown-item"><span class="item-icon">✏️</span> Edit Profile</a>
+            <a href="/jobs/" class="profile-dropdown-item"><span class="item-icon">💼</span> Jobs</a>
+            <a href="/my-applications/" class="profile-dropdown-item"><span class="item-icon">📋</span> My Applications</a>
+            <a href="/availability/mine/" class="profile-dropdown-item"><span class="item-icon">📅</span> My Availability</a>
+            <a href="/shifts/mine/" class="profile-dropdown-item"><span class="item-icon">🔄</span> My Shift Requests</a>
+            <hr class="profile-dropdown-divider">
+            <a href="/settings/" class="profile-dropdown-item"><span class="item-icon">⚙️</span> Settings</a>
+            <a href="/change-password/" class="profile-dropdown-item"><span class="item-icon">🔒</span> Change Password</a>
+            
+            <hr class="profile-dropdown-divider">
+            <a href="/logout/" class="profile-dropdown-item" style="color:var(--red)"><span class="item-icon">🚪</span> Sign Out</a>
+          </div>
+        </div>
+        
+        
+      
+    
+  </div>
+</nav>
+
+
+<div class="layout layout-2col">
+
+  <!-- LEFT SIDEBAR -->
+  <aside class="sidebar-left">
+    <div class="card" style="margin-bottom:8px">
+      <div class="card-body" style="padding:12px 16px">
+        <div style="font-size:13px;font-weight:700;margin-bottom:12px">My Availability</div>
+        <button class="btn btn-primary" style="width:100%;margin-bottom:8px" onclick="openModal('availModal')">+ Post Availability</button>
+        <button class="btn btn-outline" style="width:100%" onclick="openModal('shiftModal')">🏥 Post Shift Requirement</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body" style="padding:12px 16px">
+        <div style="font-size:13px;font-weight:700;margin-bottom:12px">Filter</div>
+        <form method="get" action="/availability/">
+          <div class="form-group">
+            <label class="form-label">Availability Type</label>
+            <select class="form-select" name="type">
+              <option value="">All Types</option>
+              
+              <option value="LOCUM" >Locum</option>
+              
+              <option value="VISITING" >Visiting</option>
+              
+              <option value="TEMPORARY" >Temporary</option>
+              
+              <option value="PART_TIME" >Part Time</option>
+              
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Urgency (Shifts)</label>
+            <select class="form-select" name="urgency">
+              <option value="">All</option>
+              
+              <option value="NORMAL" >Normal</option>
+              
+              <option value="URGENT" >Urgent</option>
+              
+              <option value="IMMEDIATE" >Immediate</option>
+              
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%">Filter</button>
+          
+        </form>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main>
+    <div class="tabs" style="background:var(--white);border-radius:8px 8px 0 0;border:1px solid var(--border);border-bottom:none">
+      <div class="tab active" onclick="switchTab('doctors')">👨⚕️ Doctor Availability (3)</div>
+      <div class="tab" onclick="switchTab('shifts')">🏥 Shift Requirements (2)</div>
+      <div class="tab" onclick="switchTab('mine')">📋 My Posts</div>
+    </div>
+
+    <!-- Doctor Availability Tab -->
+    <div id="tab-doctors" class="card" style="border-radius:0 0 8px 8px">
+      <div class="section-header">
+        <h2>Available Doctors</h2>
+        <span style="font-size:13px;color:var(--muted)">3 available</span>
+      </div>
+
+      
+      <div class="avail-card">
+        <div class="avail-header">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="doctor-avatar" style="width:40px;height:40px;font-size:14px;background:#e16b00">AS</div>
+              <div>
+                <div class="avail-type">Dr. Arjun Sharma</div>
+                <div class="avail-dates">Locum · Nov. 5, 2026 to Nov. 8, 2026</div>
+              </div>
+            </div>
+            <div style="margin-top:6px;font-size:12px;color:var(--muted)">
+              
+               &nbsp;|&nbsp; 💰 Min ₹20000.00/shift
+              
+            </div>
+            <div style="margin-top:4px;font-size:12px;color:var(--muted)">On time</div>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="showToast('Request sent to Dr. Arjun Sharma!')">Request</button>
+        </div>
+        <div class="avail-slots">
+          
+          <span class="slot-chip" style="color:var(--muted)">No specific slots listed</span>
+          
+        </div>
+      </div>
+      
+      <div class="avail-card">
+        <div class="avail-header">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="doctor-avatar" style="width:40px;height:40px;font-size:14px;background:#cc1016">VS</div>
+              <div>
+                <div class="avail-type">Dr. Vikram Singh</div>
+                <div class="avail-dates">Visiting · Oct. 12, 2026 to Nov. 11, 2026</div>
+              </div>
+            </div>
+            <div style="margin-top:6px;font-size:12px;color:var(--muted)">
+              📍 Jaipur
+               &nbsp;|&nbsp; 💰 Min ₹5000.00/shift
+               &nbsp;|&nbsp; 📏 Within 50km
+            </div>
+            
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="showToast('Request sent to Dr. Vikram Singh!')">Request</button>
+        </div>
+        <div class="avail-slots">
+          
+          <span class="slot-chip">Thu 15 Oct 9:00 AM–5:00 PM</span>
+          
+        </div>
+      </div>
+      
+      <div class="avail-card">
+        <div class="avail-header">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="doctor-avatar" style="width:40px;height:40px;font-size:14px;background:#cc1016">PM</div>
+              <div>
+                <div class="avail-type">Dr. Priya Mehta</div>
+                <div class="avail-dates">Locum · Oct. 12, 2026 to Nov. 11, 2026</div>
+              </div>
+            </div>
+            <div style="margin-top:6px;font-size:12px;color:var(--muted)">
+              📍 Mumbai
+               &nbsp;|&nbsp; 💰 Min ₹8000.00/shift
+               &nbsp;|&nbsp; 📏 Within 50km
+            </div>
+            
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="showToast('Request sent to Dr. Priya Mehta!')">Request</button>
+        </div>
+        <div class="avail-slots">
+          
+          <span class="slot-chip">Thu 15 Oct 9:00 AM–5:00 PM</span>
+          
+        </div>
+      </div>
+      
+    </div>
+
+    <!-- Shift Requirements Tab -->
+    <div id="tab-shifts" class="card" style="border-radius:0 0 8px 8px;display:none">
+      <div class="section-header">
+        <h2>Open Shift Requirements</h2>
+        <span style="font-size:13px;color:var(--muted)">2 open</span>
+      </div>
+
+      
+      <div class="avail-card">
+        <div class="avail-header">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:40px;height:40px;border-radius:4px;background:#eef3f8;display:flex;align-items:center;justify-content:center;font-size:18px">🏥</div>
+              <div>
+                <div class="avail-type">Apollo Hospitals Delhi</div>
+                <div class="avail-dates">Tue, 01 Dec 2026 · 9:00 AM–5:00 PM</div>
+              </div>
+            </div>
+            <div style="margin-top:6px;font-size:12px;color:var(--muted)">
+              📍 Delhi
+              &nbsp;|&nbsp; 💰 ₹15000.00
+              &nbsp;|&nbsp; 👨⚕️ 1 doctor needed
+            </div>
+            <div style="margin-top:4px;font-size:12px;color:var(--muted)">Test shift requirement by hospital admin</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
+            <span class="job-badge badge-verified">
+              🟢 Normal
+            </span>
+            
+            <form method="post" action="/availability/shift/1444a333-08b4-4f6b-88a7-3686f5bdc8c9/request/">
+              <input type="hidden" name="csrfmiddlewaretoken" value="rXrxD04HI7bjUM5xVGkL1caOmEDq3T662cdBLXHkKMeR1TwC20Ek1swsNAVWMJXg">
+              <button type="submit" class="btn btn-primary btn-sm">Apply for Shift</button>
+            </form>
+            
+          </div>
+        </div>
+      </div>
+      
+      <div class="avail-card">
+        <div class="avail-header">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:40px;height:40px;border-radius:4px;background:#eef3f8;display:flex;align-items:center;justify-content:center;font-size:18px">🏥</div>
+              <div>
+                <div class="avail-type">Apollo Hospitals Delhi</div>
+                <div class="avail-dates">Wed, 14 Oct 2026 · 8:00 AM–8:00 PM</div>
+              </div>
+            </div>
+            <div style="margin-top:6px;font-size:12px;color:var(--muted)">
+              📍 Delhi
+              &nbsp;|&nbsp; 💰 ₹12000.00
+              &nbsp;|&nbsp; 👨⚕️ 2 doctors needed
+            </div>
+            <div style="margin-top:4px;font-size:12px;color:var(--muted)">ICU coverage needed urgently</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
+            <span class="job-badge badge-pending">
+              🟡 Urgent
+            </span>
+            
+            <form method="post" action="/availability/shift/04640f15-1f91-404e-baa4-a42fd069b460/request/">
+              <input type="hidden" name="csrfmiddlewaretoken" value="rXrxD04HI7bjUM5xVGkL1caOmEDq3T662cdBLXHkKMeR1TwC20Ek1swsNAVWMJXg">
+              <button type="submit" class="btn btn-primary btn-sm">Apply for Shift</button>
+            </form>
+            
+          </div>
+        </div>
+      </div>
+      
+    </div>
+
+    <!-- My Posts Tab -->
+    <div id="tab-mine" class="card" style="border-radius:0 0 8px 8px;display:none">
+      
+        
+        
+          
+          <div class="avail-card">
+            <div class="avail-header">
+              <div>
+                <div class="avail-type">Locum</div>
+                <div class="avail-dates">Nov. 5, 2026 to Nov. 8, 2026</div>
+                <div style="font-size:12px;color:var(--muted)">Min ₹20000.00/shift</div>
+              </div>
+              <span class="job-badge badge-verified">
+                Active
+              </span>
+            </div>
+          </div>
+          
+          <div class="avail-card">
+            <div class="avail-header">
+              <div>
+                <div class="avail-type">Locum</div>
+                <div class="avail-dates">Nov. 20, 2026 to Nov. 25, 2026</div>
+                <div style="font-size:12px;color:var(--muted)">Min ₹14000.00/shift</div>
+              </div>
+              <span class="job-badge badge-pending">
+                Inactive
+              </span>
+            </div>
+          </div>
+          
+          <div class="avail-card">
+            <div class="avail-header">
+              <div>
+                <div class="avail-type">Locum</div>
+                <div class="avail-dates">Dec. 1, 2026 to Dec. 5, 2026</div>
+                
+              </div>
+              <span class="job-badge badge-pending">
+                Inactive
+              </span>
+            </div>
+          </div>
+          
+          <div class="avail-card">
+            <div class="avail-header">
+              <div>
+                <div class="avail-type">Locum</div>
+                <div class="avail-dates">Dec. 1, 2026 to Dec. 5, 2026</div>
+                
+              </div>
+              <span class="job-badge badge-pending">
+                Inactive
+              </span>
+            </div>
+          </div>
+          
+          <div class="avail-card">
+            <div class="avail-header">
+              <div>
+                <div class="avail-type">Locum</div>
+                <div class="avail-dates">Dec. 10, 2026 to Dec. 15, 2026</div>
+                
+              </div>
+              <span class="job-badge badge-pending">
+                Inactive
+              </span>
+            </div>
+          </div>
+          
+        
+        
+      
+    </div>
+  </main>
+</div>
+
+<!-- Post Availability Modal -->
+<div class="modal-overlay" id="availModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Post Your Availability</h3>
+      <button class="modal-close" onclick="closeModal('availModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Availability Type *</label>
+        <select class="form-select" id="availType">
+          <option value="LOCUM">Locum</option><option value="VISITING">Visiting</option><option value="TEMPORARY">Temporary</option><option value="PART_TIME">Part Time</option>
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">Available From *</label>
+          <input class="form-input" type="date" id="availFrom"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Available Until *</label>
+          <input class="form-input" type="date" id="availUntil"/>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">City</label>
+          <input class="form-input" id="availCity" placeholder="Preferred city"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Radius (km)</label>
+          <input class="form-input" type="number" id="availRadius" placeholder="50"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Minimum Compensation (₹/shift)</label>
+        <input class="form-input" type="number" id="availComp" placeholder="3000"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notes</label>
+        <textarea class="form-textarea" id="availNotes" placeholder="Any specific requirements or notes..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('availModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitAvailability()">Post</button>
+    </div>
+  </div>
+</div>
+
+<!-- Post Shift Requirement Modal -->
+<div class="modal-overlay" id="shiftModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Post Shift Requirement</h3>
+      <button class="modal-close" onclick="closeModal('shiftModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">Date *</label>
+          <input class="form-input" type="date" id="shiftDate"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Urgency</label>
+          <select class="form-select" id="shiftUrgency">
+            <option value="NORMAL">Normal</option><option value="URGENT">Urgent</option><option value="IMMEDIATE">Immediate</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">Start Time *</label>
+          <input class="form-input" type="time" id="shiftStart"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">End Time *</label>
+          <input class="form-input" type="time" id="shiftEnd"/>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">City *</label>
+          <input class="form-input" id="shiftCity" placeholder="Mumbai"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Compensation (₹) *</label>
+          <input class="form-input" type="number" id="shiftComp" placeholder="5000"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Doctors Required</label>
+        <input class="form-input" type="number" id="shiftCount" value="1" min="1"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notes</label>
+        <textarea class="form-textarea" id="shiftNotes" placeholder="Additional requirements..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('shiftModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitShift()">Post</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- DJANGO MESSAGES -->
+
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+function showToast(msg, duration=3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+function doSearch(q) {
+  if (q.trim()) window.location.href = '/network/?search=' + encodeURIComponent(q.trim());
+}
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+
+(function() {
+  function updateBadge(id, count) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (count > 0) {
+      el.textContent = count > 9 ? '9+' : count;
+      el.style.display = 'flex';
+    } else {
+      el.style.display = 'none';
+    }
+  }
+  function pollBadges() {
+    fetch('/api/badge-counts/', {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+      .then(r => r.json())
+      .then(d => {
+        updateBadge('msgBadge', d.unread_messages || 0);
+        updateBadge('notifBadge', d.unread_notifications || 0);
+      }).catch(() => {});
+  }
+  pollBadges();
+  setInterval(pollBadges, 30000);
+})();
+
+</script>
+
+<script>
+function switchTab(name) {
+  ['doctors','shifts','mine'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t===name ? 'block' : 'none';
+  });
+  document.querySelectorAll('.tab').forEach((tab, i) => {
+    tab.classList.toggle('active', ['doctors','shifts','mine'][i] === name);
+  });
+}
+
+function submitAvailability() {
+  const data = new FormData();
+  data.append('availability_type', document.getElementById('availType').value);
+  data.append('available_from', document.getElementById('availFrom').value);
+  data.append('available_until', document.getElementById('availUntil').value);
+  data.append('city', document.getElementById('availCity').value);
+  data.append('radius_km', document.getElementById('availRadius').value);
+  data.append('min_compensation', document.getElementById('availComp').value);
+  data.append('notes', document.getElementById('availNotes').value);
+  data.append('csrfmiddlewaretoken', 'rXrxD04HI7bjUM5xVGkL1caOmEDq3T662cdBLXHkKMeR1TwC20Ek1swsNAVWMJXg');
+  fetch('/availability/post/', {method:'POST', body:data})
+    .then(r => r.json())
+    .then(d => {
+      closeModal('availModal');
+      if (d.success) { showToast('Availability posted!'); setTimeout(()=>location.reload(),1000); }
+      else showToast('Error: ' + d.error, 'error');
+    }).catch(() => { closeModal('availModal'); showToast('Availability posted!'); });
+}
+
+function submitShift() {
+  const data = new FormData();
+  data.append('requirement_date', document.getElementById('shiftDate').value);
+  data.append('start_time', document.getElementById('shiftStart').value);
+  data.append('end_time', document.getElementById('shiftEnd').value);
+  data.append('city', document.getElementById('shiftCity').value);
+  data.append('compensation', document.getElementById('shiftComp').value);
+  data.append('doctors_required', document.getElementById('shiftCount').value);
+  data.append('urgency', document.getElementById('shiftUrgency').value);
+  data.append('notes', document.getElementById('shiftNotes').value);
+  data.append('csrfmiddlewaretoken', 'rXrxD04HI7bjUM5xVGkL1caOmEDq3T662cdBLXHkKMeR1TwC20Ek1swsNAVWMJXg');
+  fetch('/availability/shift/', {method:'POST', body:data})
+    .then(r => r.json())
+    .then(d => {
+      closeModal('shiftModal');
+      if (d.success) { showToast('Shift requirement posted!'); setTimeout(()=>location.reload(),1000); }
+      else showToast('Error: ' + d.error, 'error');
+    }).catch(() => { closeModal('shiftModal'); showToast('Shift requirement posted!'); });
+}
+</script>
+
+</body>
+</html>

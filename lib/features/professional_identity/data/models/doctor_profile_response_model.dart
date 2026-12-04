@@ -26,6 +26,8 @@ class DoctorProfileResponseModel extends Equatable {
   final bool openToOpportunities;
   final DoctorVerificationStatus verificationStatus;
   final bool isVerified;
+  final List<String> languages;
+  final Map<String, dynamic>? careerPreferences;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -45,6 +47,8 @@ class DoctorProfileResponseModel extends Equatable {
     this.openToOpportunities = false,
     this.verificationStatus = DoctorVerificationStatus.unverified,
     this.isVerified = false,
+    this.languages = const [],
+    this.careerPreferences,
     this.createdAt,
     this.updatedAt,
   });
@@ -72,6 +76,12 @@ class DoctorProfileResponseModel extends Equatable {
         json['verification_status'] as String?,
       ),
       isVerified: json['is_verified'] as bool? ?? false,
+      languages: (json['languages'] as List? ?? const [])
+          .map((e) => e as String)
+          .toList(),
+      careerPreferences: json['career_preferences'] != null
+          ? (json['career_preferences'] as Map).cast<String, dynamic>()
+          : null,
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
       updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
     );
@@ -94,6 +104,8 @@ class DoctorProfileResponseModel extends Equatable {
       openToOpportunities: openToOpportunities,
       verificationStatus: verificationStatus,
       isVerified: isVerified,
+      languages: languages,
+      careerPreferences: careerPreferences,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
@@ -116,6 +128,8 @@ class DoctorProfileResponseModel extends Equatable {
     openToOpportunities,
     verificationStatus,
     isVerified,
+    languages,
+    careerPreferences,
     createdAt,
     updatedAt,
   ];

@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:doc_connect_app/features/professional_identity/data/models/professional_status_model.dart';
+import 'package:doc_connect_app/features/professional_identity/domain/entities/doctor_affiliation.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/entities/doctor_experience.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/entities/doctor_profile.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/entities/doctor_qualification.dart';
@@ -7,14 +9,17 @@ import 'package:doc_connect_app/features/professional_identity/domain/entities/d
 import 'package:doc_connect_app/features/professional_identity/domain/entities/doctor_verification_status.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/entities/location.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/repositories/doctor_profile_repository.dart';
+import 'package:doc_connect_app/features/professional_identity/domain/usecases/add_affiliation_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/add_experience_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/add_qualification_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/add_registration_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/create_doctor_profile_usecase.dart';
+import 'package:doc_connect_app/features/professional_identity/domain/usecases/delete_affiliation_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/delete_experience_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/delete_qualification_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/get_doctor_profile_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/get_doctor_profile_by_id_usecase.dart';
+import 'package:doc_connect_app/features/professional_identity/domain/usecases/list_affiliations_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/list_experiences_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/list_qualifications_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/list_registrations_usecase.dart';
@@ -69,6 +74,8 @@ class _FakeRepository implements DoctorProfileRepository {
     Location? professionalLocation,
     double? experienceYears,
     bool? openToOpportunities,
+    List<String>? languages,
+    Map<String, dynamic>? careerPreferences,
   }) async {
     calls.add({'op': 'update', 'headline': headline});
     return result;
@@ -185,6 +192,70 @@ class _FakeRepository implements DoctorProfileRepository {
   @override
   Future<void> deleteExperience(String experienceId) async {
     calls.add({'op': 'deleteExperience', 'id': experienceId});
+  }
+
+  @override
+  Future<List<DoctorAffiliation>> listAffiliations() async {
+    calls.add({'op': 'listAffiliations'});
+    return const [
+      DoctorAffiliation(
+        id: 'aff-1',
+        hospitalName: 'Apollo Hospital',
+        role: 'Consultant',
+        isCurrent: true,
+      ),
+    ];
+  }
+
+  @override
+  Future<DoctorAffiliation> addAffiliation({
+    required String hospitalName,
+    required String role,
+    String? startDate,
+    String? endDate,
+    bool isCurrent = false,
+  }) async {
+    calls.add({'op': 'addAffiliation', 'hospitalName': hospitalName});
+    return DoctorAffiliation(
+      id: 'aff-new',
+      hospitalName: hospitalName,
+      role: role,
+      startDate: startDate,
+      endDate: endDate,
+      isCurrent: isCurrent,
+    );
+  }
+
+  @override
+  Future<void> deleteAffiliation(String affiliationId) async {
+    calls.add({'op': 'deleteAffiliation', 'id': affiliationId});
+  }
+
+  @override
+  Future<ProfessionalStatusModel> getStatus() async {
+    calls.add({'op': 'getStatus'});
+    return const ProfessionalStatusModel(
+      openToOpportunities: true,
+      careerVisibility: 'VERIFIED_HOSPITALS_ONLY',
+    );
+  }
+
+  @override
+  Future<ProfessionalStatusModel> updateStatus({
+    bool? openToOpportunities,
+    String? careerVisibility,
+  }) async {
+    calls.add({'op': 'updateStatus'});
+    return ProfessionalStatusModel(
+      openToOpportunities: openToOpportunities,
+      careerVisibility: careerVisibility,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> getVerificationStatus() async {
+    calls.add({'op': 'getVerificationStatus'});
+    return {'status': 'VERIFIED'};
   }
 }
 
@@ -351,5 +422,38 @@ void main() {
     await useCase('e-1');
 
     expect(repository.calls.single, {'op': 'deleteExperience', 'id': 'e-1'});
+  });
+
+  test('ListAffiliations returns the mapped list', () async {
+    final useCase = ListAffiliations(repository);
+
+    final list = await useCase();
+
+    expect(repository.calls.single, {'op': 'listAffiliations'});
+    expect(list.single.hospitalName, 'Apollo Hospital');
+  });
+
+  test('AddAffiliation delegates the fields', () async {
+    final useCase = AddAffiliation(repository);
+
+    final item = await useCase(
+      hospitalName: 'Apollo Hospital',
+      role: 'Consultant',
+      isCurrent: true,
+    );
+
+    expect(repository.calls.single, {
+      'op': 'addAffiliation',
+      'hospitalName': 'Apollo Hospital',
+    });
+    expect(item.role, 'Consultant');
+  });
+
+  test('DeleteAffiliation delegates the id', () async {
+    final useCase = DeleteAffiliation(repository);
+
+    await useCase('aff-1');
+
+    expect(repository.calls.single, {'op': 'deleteAffiliation', 'id': 'aff-1'});
   });
 }

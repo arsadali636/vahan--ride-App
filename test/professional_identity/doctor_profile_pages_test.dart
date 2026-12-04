@@ -6,13 +6,16 @@ import 'package:go_router/go_router.dart';
 import 'package:doc_connect_app/app/app_router.dart';
 import 'package:doc_connect_app/core/errors/failures.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/entities/doctor_qualification.dart';
+import 'package:doc_connect_app/features/professional_identity/domain/usecases/add_affiliation_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/add_experience_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/add_qualification_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/add_registration_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/create_doctor_profile_usecase.dart';
+import 'package:doc_connect_app/features/professional_identity/domain/usecases/delete_affiliation_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/delete_experience_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/delete_qualification_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/get_doctor_profile_usecase.dart';
+import 'package:doc_connect_app/features/professional_identity/domain/usecases/list_affiliations_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/list_experiences_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/list_qualifications_usecase.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/usecases/list_registrations_usecase.dart';
@@ -45,6 +48,9 @@ void main() {
       listExperiences: ListExperiences(repository),
       addExperience: AddExperience(repository),
       deleteExperience: DeleteExperience(repository),
+      listAffiliations: ListAffiliations(repository),
+      addAffiliation: AddAffiliation(repository),
+      deleteAffiliation: DeleteAffiliation(repository),
     );
   }
 

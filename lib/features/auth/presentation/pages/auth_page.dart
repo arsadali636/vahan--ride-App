@@ -32,31 +32,53 @@ class AuthPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Welcome')),
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(
+          'Welcome',
+          style: AppTypography.headingLarge.copyWith(
+            color: const Color(0xFF0F172A),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        centerTitle: false,
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: BlocConsumer<AuthBloc, AuthState>(
-              listener: (context, state) {
-                if (state is AuthError) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(SnackBar(content: Text(state.message)));
-                }
-              },
-              builder: (context, state) {
-                if (state is AuthLoading) {
-                  return const Padding(
-                    padding: EdgeInsets.all(AppSpacing.xl),
-                    child: Center(child: CircularProgressIndicator()),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: 0,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: BlocConsumer<AuthBloc, AuthState>(
+                listener: (context, state) {
+                  if (state is AuthError) {
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(content: Text(state.message)));
+                  }
+                },
+                builder: (context, state) {
+                  if (state is AuthLoading) {
+                    return const Padding(
+                      padding: EdgeInsets.all(AppSpacing.xl),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  return AppCard(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    color: Colors.white,
+                    hasShadow: true,
+                    borderColor: const Color(0xFFE2E8F0),
+                    child: _AuthForms(phonePattern: _phonePattern),
                   );
-                }
-                return AppCard(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: _AuthForms(phonePattern: _phonePattern),
-                );
-              },
+                },
+              ),
             ),
           ),
         ),
@@ -84,28 +106,138 @@ class _AuthFormsState extends State<_AuthForms> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('MedNexus', style: AppTypography.headingMedium),
-        const SizedBox(height: AppSpacing.sm),
+        // Brand Header with icon
+        Row(
+          children: [
+            Container(
+              width: 14,
+              height: 14,
+              decoration: const BoxDecoration(
+                color: Color(0xFF1A73E8),
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'MedNexus',
+              style: AppTypography.headingMedium.copyWith(
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
         Text(
           _isRegister
               ? 'Create your account to get started.'
               : 'Sign in to continue.',
-          style: AppTypography.bodyLarge,
+          style: AppTypography.bodyMedium.copyWith(
+            color: const Color(0xFF64748B),
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('Login')),
-            ButtonSegment(value: true, label: Text('Register')),
-          ],
-          selected: {_isRegister},
-          onSelectionChanged: (selection) {
-            setState(() => _isRegister = selection.first);
-          },
+
+        // Modern Pill Segmented Switcher (Matches UI Screenshot)
+        Container(
+          height: 46,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.all(4),
+          child: Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _isRegister = false),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: !_isRegister
+                          ? const Color(0xFFE8F0FE)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                      border: !_isRegister
+                          ? Border.all(color: const Color(0xFFD0E2FF))
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (!_isRegister) ...[
+                          const Icon(
+                            Icons.check,
+                            size: 16,
+                            color: Color(0xFF1A73E8),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          'Login',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: !_isRegister
+                                ? const Color(0xFF1A73E8)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _isRegister = true),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _isRegister
+                          ? const Color(0xFFE8F0FE)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                      border: _isRegister
+                          ? Border.all(color: const Color(0xFFD0E2FF))
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (_isRegister) ...[
+                          const Icon(
+                            Icons.check,
+                            size: 16,
+                            color: Color(0xFF1A73E8),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          'Register',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: _isRegister
+                                ? const Color(0xFF1A73E8)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
+
         if (_isRegister)
-          _RegisterForm(phonePattern: widget.phonePattern)
+          _RegisterForm(
+            phonePattern: widget.phonePattern,
+            onSwitchToLogin: () => setState(() => _isRegister = false),
+          )
         else
           _LoginForm(phonePattern: widget.phonePattern),
       ],
@@ -134,11 +266,28 @@ class _LoginFormState extends State<_LoginForm> {
   bool _otpMode = false;
   bool _sendingOtp = false;
   bool _verifyingOtp = false;
+  bool _obscurePassword = true;
   String? _devOtp;
   String? _otpPhoneError;
 
   @override
+  void initState() {
+    super.initState();
+    _phoneController.addListener(_onPhoneChanged);
+  }
+
+  void _onPhoneChanged() {
+    final phone = _phoneController.text.trim();
+    if (phone.startsWith('8') && _userType != UserRole.hospital) {
+      setState(() => _userType = UserRole.hospital);
+    } else if (phone.startsWith('9') && _userType != UserRole.doctor) {
+      setState(() => _userType = UserRole.doctor);
+    }
+  }
+
+  @override
   void dispose() {
+    _phoneController.removeListener(_onPhoneChanged);
     _phoneController.dispose();
     _passwordController.dispose();
     _otpPhoneController.dispose();
@@ -226,6 +375,107 @@ class _LoginFormState extends State<_LoginForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Role Selector: Doctor vs Hospital Admin
+        Container(
+          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () => setState(() => _userType = UserRole.doctor),
+                  borderRadius: BorderRadius.circular(9),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _userType == UserRole.doctor
+                          ? const Color(0xFF1A73E8)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    alignment: Alignment.center,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.medical_services_outlined,
+                              size: 16,
+                              color: _userType == UserRole.doctor
+                                  ? Colors.white
+                                  : const Color(0xFF64748B),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Doctor',
+                              style: AppTypography.labelMedium.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: _userType == UserRole.doctor
+                                    ? Colors.white
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: InkWell(
+                  onTap: () => setState(() => _userType = UserRole.hospital),
+                  borderRadius: BorderRadius.circular(9),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _userType == UserRole.hospital
+                          ? const Color(0xFF1A73E8)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    alignment: Alignment.center,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.local_hospital_outlined,
+                              size: 16,
+                              color: _userType == UserRole.hospital
+                                  ? Colors.white
+                                  : const Color(0xFF64748B),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Hospital Admin',
+                              style: AppTypography.labelMedium.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: _userType == UserRole.hospital
+                                    ? Colors.white
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         AppTextField(
           label: 'Phone number',
           hint: '10-digit mobile number',
@@ -242,8 +492,19 @@ class _LoginFormState extends State<_LoginForm> {
         AppTextField(
           label: 'Password',
           controller: _passwordController,
-          obscureText: true,
+          obscureText: _obscurePassword,
           textInputAction: TextInputAction.done,
+          suffixIcon: IconButton(
+            icon: Icon(
+              _obscurePassword
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+              size: 20,
+              color: const Color(0xFF94A3B8),
+            ),
+            onPressed: () =>
+                setState(() => _obscurePassword = !_obscurePassword),
+          ),
           validator: (value) {
             if (value == null || value.isEmpty) return 'Enter your password';
             if (value.length < 4) {
@@ -275,6 +536,29 @@ class _LoginFormState extends State<_LoginForm> {
           label: 'Continue with OTP',
           fullWidth: true,
           onPressed: () => setState(() => _otpMode = true),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Center(
+          child: TextButton(
+            onPressed: () {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Use "Continue with OTP" or contact your administrator.',
+                    ),
+                  ),
+                );
+            },
+            child: Text(
+              'Forgot Password?',
+              style: AppTypography.bodySmall.copyWith(
+                color: const Color(0xFF64748B),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -358,9 +642,13 @@ class _LoginFormState extends State<_LoginForm> {
 
 /// Registration form (doctor / hospital account).
 class _RegisterForm extends StatefulWidget {
-  const _RegisterForm({required this.phonePattern});
+  const _RegisterForm({
+    required this.phonePattern,
+    required this.onSwitchToLogin,
+  });
 
   final String phonePattern;
+  final VoidCallback onSwitchToLogin;
 
   @override
   State<_RegisterForm> createState() => _RegisterFormState();
@@ -375,6 +663,8 @@ class _RegisterFormState extends State<_RegisterForm> {
   final _passwordController = TextEditingController();
   UserRole _userType = UserRole.doctor;
   bool _submitting = false;
+  bool _obscurePassword = true;
+  bool _agreedToTerms = true;
 
   @override
   void dispose() {
@@ -388,6 +678,18 @@ class _RegisterFormState extends State<_RegisterForm> {
 
   void _register() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!_agreedToTerms) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Please accept the Terms of Service and Privacy Policy to continue.',
+            ),
+          ),
+        );
+      return;
+    }
     setState(() => _submitting = true);
     context.read<AuthBloc>().add(
       RegisterSubmitted(
@@ -419,6 +721,49 @@ class _RegisterFormState extends State<_RegisterForm> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Step Indicator (Matches UI Screenshot)
+            Row(
+              children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF1A73E8),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text(
+                    '1',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'STEP 1 OF 2: BASIC INFO',
+                    style: AppTypography.bodySmall.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF1A73E8),
+                      letterSpacing: 0.5,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(
+                  'Verification next',
+                  style: AppTypography.bodySmall.copyWith(
+                    color: const Color(0xFF94A3B8),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+
             Row(
               children: [
                 Expanded(
@@ -429,8 +774,8 @@ class _RegisterFormState extends State<_RegisterForm> {
                     textInputAction: TextInputAction.next,
                     validator: (value) =>
                         (value == null || value.trim().isEmpty)
-                        ? 'Enter your first name'
-                        : null,
+                            ? 'Enter your first name'
+                            : null,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -442,8 +787,8 @@ class _RegisterFormState extends State<_RegisterForm> {
                     textInputAction: TextInputAction.next,
                     validator: (value) =>
                         (value == null || value.trim().isEmpty)
-                        ? 'Enter your last name'
-                        : null,
+                            ? 'Enter your last name'
+                            : null,
                   ),
                 ),
               ],
@@ -494,8 +839,19 @@ class _RegisterFormState extends State<_RegisterForm> {
               label: 'Password',
               helper: 'Minimum 8 characters',
               controller: _passwordController,
-              obscureText: true,
+              obscureText: _obscurePassword,
               textInputAction: TextInputAction.done,
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                  color: const Color(0xFF94A3B8),
+                ),
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+              ),
               validator: (value) => (value == null || value.length < 8)
                   ? 'Password must be at least 8 characters'
                   : null,
@@ -510,12 +866,86 @@ class _RegisterFormState extends State<_RegisterForm> {
                 if (role != null) setState(() => _userType = role);
               },
             ),
+            const SizedBox(height: AppSpacing.md),
+
+            // Terms of Service Checkbox (Matches UI Screenshot)
+            Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Checkbox(
+                    value: _agreedToTerms,
+                    activeColor: const Color(0xFF1A73E8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    onChanged: (val) =>
+                        setState(() => _agreedToTerms = val ?? true),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: RichText(
+                    text: TextSpan(
+                      style: AppTypography.bodySmall.copyWith(
+                        color: const Color(0xFF475569),
+                      ),
+                      children: const [
+                        TextSpan(text: 'I agree to the '),
+                        TextSpan(
+                          text: 'Terms of Service',
+                          style: TextStyle(
+                            color: Color(0xFF1A73E8),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        TextSpan(text: ' and '),
+                        TextSpan(
+                          text: 'Privacy Policy',
+                          style: TextStyle(
+                            color: Color(0xFF1A73E8),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        TextSpan(text: '.'),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.lg),
+
             PrimaryButton(
               label: 'Create account',
               fullWidth: true,
               isLoading: _submitting,
               onPressed: _register,
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            // Link to Switch to Sign In (Matches UI Screenshot)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Already have an account? ',
+                  style: AppTypography.bodySmall.copyWith(
+                    color: const Color(0xFF64748B),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: widget.onSwitchToLogin,
+                  child: Text(
+                    'Sign in',
+                    style: AppTypography.bodySmall.copyWith(
+                      color: const Color(0xFF1A73E8),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

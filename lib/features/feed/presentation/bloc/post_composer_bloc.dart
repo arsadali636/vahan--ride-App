@@ -91,6 +91,13 @@ class PostComposerBloc extends Bloc<PostComposerEvent, PostComposerState> {
       emit(state.copyWith(status: PostComposerStatus.success));
     } on Failure catch (e) {
       emit(state.copyWith(status: PostComposerStatus.failure, error: e));
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: PostComposerStatus.failure,
+          error: ServerFailure(e.toString()),
+        ),
+      );
     }
   }
 }

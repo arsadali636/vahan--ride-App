@@ -1,3 +1,5 @@
+import '../../data/models/professional_status_model.dart';
+import '../entities/doctor_affiliation.dart';
 import '../entities/doctor_experience.dart';
 import '../entities/doctor_profile.dart';
 import '../entities/doctor_qualification.dart';
@@ -5,7 +7,7 @@ import '../entities/doctor_registration.dart';
 import '../entities/location.dart';
 
 /// Repository for the doctor's professional profile and its sub-resources
-/// (qualifications, registrations and work experience).
+/// (qualifications, registrations, work experience and hospital affiliations).
 abstract class DoctorProfileRepository {
   /// Creates a doctor profile. Requires at least [firstName] and [lastName].
   Future<DoctorProfile> createProfile({
@@ -37,6 +39,8 @@ abstract class DoctorProfileRepository {
     Location? professionalLocation,
     double? experienceYears,
     bool? openToOpportunities,
+    List<String>? languages,
+    Map<String, dynamic>? careerPreferences,
   });
 
   /// Uploads a profile photo and returns the backend's `photo_file_id`.
@@ -87,4 +91,31 @@ abstract class DoctorProfileRepository {
 
   /// Deletes a work-experience entry.
   Future<void> deleteExperience(String experienceId);
+
+  /// Lists the caller's hospital affiliations.
+  Future<List<DoctorAffiliation>> listAffiliations();
+
+  /// Adds a hospital affiliation.
+  Future<DoctorAffiliation> addAffiliation({
+    required String hospitalName,
+    required String role,
+    String? startDate,
+    String? endDate,
+    bool isCurrent = false,
+  });
+
+  /// Deletes a hospital affiliation.
+  Future<void> deleteAffiliation(String affiliationId);
+
+  /// Reads professional status.
+  Future<ProfessionalStatusModel> getStatus();
+
+  /// Updates professional status.
+  Future<ProfessionalStatusModel> updateStatus({
+    bool? openToOpportunities,
+    String? careerVisibility,
+  });
+
+  /// Reads verification status.
+  Future<Map<String, dynamic>> getVerificationStatus();
 }

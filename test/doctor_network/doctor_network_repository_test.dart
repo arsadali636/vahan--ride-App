@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:doc_connect_app/core/errors/exceptions.dart';
 import 'package:doc_connect_app/core/errors/failures.dart';
 import 'package:doc_connect_app/features/doctor_network/data/datasources/doctor_network_remote_data_source.dart';
+import 'package:doc_connect_app/features/doctor_network/data/models/doctor_connection_model.dart';
 import 'package:doc_connect_app/features/doctor_network/data/models/doctor_search_query_model.dart';
 import 'package:doc_connect_app/features/doctor_network/data/models/doctor_search_response_model.dart';
 import 'package:doc_connect_app/features/doctor_network/data/models/public_doctor_profile_model.dart';
@@ -46,6 +47,47 @@ class _FakeDataSource implements DoctorNetworkRemoteDataSource {
           lastName: 'One',
         );
   }
+
+  @override
+  Future<DoctorConnectionModel> sendConnectionRequest(String doctorId) async {
+    return DoctorConnectionModel(
+      id: 'conn-1',
+      senderId: 'current-user',
+      receiverId: doctorId,
+      status: 'PENDING',
+      createdAt: '2026-11-03T10:00:00Z',
+    );
+  }
+
+  @override
+  Future<ConnectionsResponseModel> listConnections({
+    String type = 'accepted',
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    return ConnectionsResponseModel(
+      total: 1,
+      page: page,
+      results: [
+        DoctorConnectionModel(
+          id: 'conn-1',
+          senderId: 'current-user',
+          receiverId: 'doc-1',
+          status: type.toUpperCase(),
+          createdAt: '2026-11-03T10:00:00Z',
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<bool> acceptConnection(String connectionId) async => true;
+
+  @override
+  Future<bool> rejectConnection(String connectionId) async => true;
+
+  @override
+  Future<bool> removeConnection(String connectionId) async => true;
 }
 
 void main() {

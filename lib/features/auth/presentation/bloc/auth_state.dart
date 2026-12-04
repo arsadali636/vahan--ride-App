@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/enums/user_role.dart';
 import '../../../../core/models/user_model.dart';
 import '../../domain/entities/send_otp_result.dart';
 
@@ -45,10 +46,17 @@ class AuthAuthenticated extends AuthState {
   /// after a session restore, since the flag is not persisted.
   final bool profileCreated;
 
-  const AuthAuthenticated({this.user, this.profileCreated = false});
+  /// Role of the authenticated user (DOCTOR, HOSPITAL_ADMIN, etc.).
+  final UserRole? userRole;
+
+  const AuthAuthenticated({
+    this.user,
+    this.profileCreated = false,
+    this.userRole,
+  });
 
   @override
-  List<Object?> get props => [user, profileCreated];
+  List<Object?> get props => [user, profileCreated, userRole];
 }
 
 /// The last sign-in/registration attempt failed.

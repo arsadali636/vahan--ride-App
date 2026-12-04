@@ -21,6 +21,9 @@ class FeedPostModel extends Equatable {
   final bool isMine;
   final bool piiFlagged;
   final String createdAt;
+  final String? specialty;
+  final String? hospital;
+  final bool isVerified;
 
   const FeedPostModel({
     required this.id,
@@ -40,6 +43,9 @@ class FeedPostModel extends Equatable {
     required this.isMine,
     required this.piiFlagged,
     required this.createdAt,
+    this.specialty,
+    this.hospital,
+    this.isVerified = false,
   });
 
   factory FeedPostModel.fromJson(Map<String, dynamic> json) {
@@ -61,10 +67,16 @@ class FeedPostModel extends Equatable {
       isMine: json['is_mine'] as bool? ?? false,
       piiFlagged: json['pii_flagged'] as bool? ?? false,
       createdAt: json['created_at'] as String? ?? '',
+      specialty: json['specialty'] as String?,
+      hospital:
+          (json['hospital'] ?? json['hospital_name'] ?? json['affiliation'])
+              as String?,
+      isVerified:
+          json['is_verified'] as bool? ?? json['verified'] as bool? ?? false,
     );
   }
 
-  FeedPost toEntity() {
+  FeedPost toEntity({bool isBookmarked = false}) {
     return FeedPost(
       id: id,
       author: author,
@@ -83,6 +95,10 @@ class FeedPostModel extends Equatable {
       isMine: isMine,
       piiFlagged: piiFlagged,
       createdAt: createdAt,
+      specialty: specialty,
+      hospital: hospital,
+      isVerified: isVerified,
+      isBookmarked: isBookmarked,
     );
   }
 
@@ -105,5 +121,8 @@ class FeedPostModel extends Equatable {
     isMine,
     piiFlagged,
     createdAt,
+    specialty,
+    hospital,
+    isVerified,
   ];
 }

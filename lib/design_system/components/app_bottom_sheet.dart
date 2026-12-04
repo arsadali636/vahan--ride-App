@@ -14,16 +14,46 @@ class AppBottomSheet {
     bool isScrollControlled = false,
     bool isDismissible = true,
     double? maxHeight,
+    bool wrapInScrollView = true,
+    bool showDragHandle = true,
+    Color? backgroundColor,
+    ShapeBorder? shape,
   }) {
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: isScrollControlled,
       isDismissible: isDismissible,
-      showDragHandle: true,
+      showDragHandle: showDragHandle,
+      backgroundColor: backgroundColor,
+      shape: shape,
       constraints: maxHeight != null
           ? BoxConstraints(maxHeight: maxHeight)
           : null,
       builder: (context) {
+        if (!wrapInScrollView) {
+          if (title == null) return child;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.xs,
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                ),
+                child: Text(
+                  title,
+                  style: AppTypography.titleLarge,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              child,
+            ],
+          );
+        }
+
         final content = SafeArea(
           top: false,
           child: SingleChildScrollView(

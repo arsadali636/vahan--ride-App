@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/utils/url_utils.dart';
 import '../colors/app_colors.dart';
 import '../typography/app_typography.dart';
 
@@ -31,29 +32,42 @@ class DoctorAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasPhoto = photoUrl != null && photoUrl!.isNotEmpty;
+    String? resolved = UrlUtils.resolveUrl(photoUrl);
+    if (resolved != null &&
+        !resolved.startsWith('http') &&
+        !resolved.startsWith('data:') &&
+        !resolved.contains('/')) {
+      resolved = UrlUtils.resolveUrl('/api/v1/files/$resolved/');
+    }
+    final hasPhoto = resolved != null && resolved.isNotEmpty;
+
+    final initialsWidget = Text(
+      _initials,
+      style: AppTypography.titleMedium.copyWith(
+        color: AppColors.textOnPrimary,
+        fontWeight: FontWeight.w600,
+        fontSize: size * 0.34,
+      ),
+    );
 
     final avatar = Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.primary,
         shape: BoxShape.circle,
-        image: hasPhoto
-            ? DecorationImage(image: NetworkImage(photoUrl!), fit: BoxFit.cover)
-            : null,
       ),
+      clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
       child: hasPhoto
-          ? null
-          : Text(
-              _initials,
-              style: AppTypography.titleMedium.copyWith(
-                color: AppColors.textOnPrimary,
-                fontWeight: FontWeight.w600,
-                fontSize: size * 0.34,
-              ),
-            ),
+          ? Image.network(
+              resolved,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => initialsWidget,
+            )
+          : initialsWidget,
     );
 
     if (!verified) return avatar;

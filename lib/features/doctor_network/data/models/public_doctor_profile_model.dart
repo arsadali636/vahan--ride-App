@@ -13,6 +13,7 @@ import '../../domain/entities/public_doctor_profile.dart';
 /// backend returns.
 class PublicDoctorProfileModel extends Equatable {
   final String id;
+  final String? userId;
   final String fullName;
   final String firstName;
   final String lastName;
@@ -29,6 +30,7 @@ class PublicDoctorProfileModel extends Equatable {
 
   const PublicDoctorProfileModel({
     required this.id,
+    this.userId,
     required this.fullName,
     required this.firstName,
     required this.lastName,
@@ -47,6 +49,7 @@ class PublicDoctorProfileModel extends Equatable {
   factory PublicDoctorProfileModel.fromJson(Map<String, dynamic> json) {
     return PublicDoctorProfileModel(
       id: json['id'] as String? ?? '',
+      userId: json['user_id'] as String?,
       fullName: json['full_name'] as String? ?? '',
       firstName: json['first_name'] as String? ?? '',
       lastName: json['last_name'] as String? ?? '',
@@ -72,6 +75,7 @@ class PublicDoctorProfileModel extends Equatable {
   PublicDoctorProfile toEntity() {
     return PublicDoctorProfile(
       id: id,
+      userId: userId,
       fullName: fullName,
       firstName: firstName,
       lastName: lastName,
@@ -91,6 +95,7 @@ class PublicDoctorProfileModel extends Equatable {
   @override
   List<Object?> get props => [
     id,
+    userId,
     fullName,
     firstName,
     lastName,

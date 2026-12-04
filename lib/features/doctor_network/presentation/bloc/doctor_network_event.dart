@@ -2,11 +2,6 @@ import 'package:equatable/equatable.dart';
 
 import 'doctor_network_state.dart';
 
-/// Events for the doctor discovery screens.
-///
-/// Connection/follow APIs are not present in the current OpenAPI contract, so
-/// no connection/follow events exist — they will be added in a later prompt
-/// when the backend documents those endpoints.
 sealed class DoctorNetworkEvent extends Equatable {
   const DoctorNetworkEvent();
 
@@ -19,8 +14,7 @@ class DoctorSearchStarted extends DoctorNetworkEvent {
   const DoctorSearchStarted();
 }
 
-/// The search text changed. Debounced by the bloc (one API call per burst of
-/// typing).
+/// The search text changed. Debounced by the bloc.
 class DoctorSearchQueryChanged extends DoctorNetworkEvent {
   final String query;
 
@@ -63,4 +57,54 @@ class DoctorProfileRequested extends DoctorNetworkEvent {
 
   @override
   List<Object?> get props => [doctorId];
+}
+
+/// Send a connection request to another doctor.
+class DoctorConnectionRequested extends DoctorNetworkEvent {
+  final String doctorId;
+
+  const DoctorConnectionRequested(this.doctorId);
+
+  @override
+  List<Object?> get props => [doctorId];
+}
+
+/// Load connections list (e.g. 'accepted', 'received', 'sent').
+class DoctorConnectionsLoadRequested extends DoctorNetworkEvent {
+  final String type;
+
+  const DoctorConnectionsLoadRequested({this.type = 'accepted'});
+
+  @override
+  List<Object?> get props => [type];
+}
+
+/// Accept an incoming connection request.
+class DoctorConnectionAcceptRequested extends DoctorNetworkEvent {
+  final String connectionId;
+
+  const DoctorConnectionAcceptRequested(this.connectionId);
+
+  @override
+  List<Object?> get props => [connectionId];
+}
+
+/// Reject an incoming connection request.
+class DoctorConnectionRejectRequested extends DoctorNetworkEvent {
+  final String connectionId;
+
+  const DoctorConnectionRejectRequested(this.connectionId);
+
+  @override
+  List<Object?> get props => [connectionId];
+}
+
+/// Remove a connection.
+class DoctorConnectionRemoveRequested extends DoctorNetworkEvent {
+  final String connectionId;
+
+  const DoctorConnectionRemoveRequested(this.connectionId);
+
+  @override
+  List<Object?> get props => [connectionId];
 }

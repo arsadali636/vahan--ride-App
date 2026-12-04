@@ -1,4 +1,4 @@
-import '../entities/privacy_entity.dart';
+import '../entities/privacy_settings.dart';
 import '../repositories/privacy_repository.dart';
 
 class GetPrivacyUseCase {
@@ -6,7 +6,7 @@ class GetPrivacyUseCase {
 
   GetPrivacyUseCase(this.repository);
 
-  Future<PrivacyEntity?> call() async {
-    return await repository.getPrivacyData();
+  Future<PrivacySettings> call() {
+    return repository.getPrivacySettings();
   }
 }

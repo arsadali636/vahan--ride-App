@@ -133,248 +133,263 @@ class _EditPostSheetState extends State<EditPostSheet> {
     final user = _user;
     final firstName = user?.firstName ?? 'Me';
 
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.9,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // ── Handle ──
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(top: AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: AppRadius.borderCircular,
-              ),
-            ),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
           ),
-
-          // ── Header ──
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
-            child: Row(
-              children: [
-                Text('Edit post', style: AppTypography.titleLarge),
-                const Spacer(),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                  color: AppColors.textSecondary,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ── Handle ──
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: AppRadius.borderCircular,
+                  ),
                 ),
-              ],
-            ),
-          ),
-          const Divider(color: AppColors.border, height: 1),
-
-          // ── Content ──
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                0,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      DoctorAvatar(
-                        photoUrl: user?.profileImage,
-                        firstName: firstName,
-                        size: 44,
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Text(firstName, style: AppTypography.labelLarge),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
 
-                  TextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    maxLines: 6,
-                    minLines: 4,
-                    decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      filled: false,
-                      hintText: 'Edit your post...',
-                    ),
-                    style: AppTypography.bodyLarge,
-                  ),
-
-                  // ── New image preview ──
-                  if (_newImagePath != null) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: AppRadius.borderLg,
-                          child: Image.file(
-                            File(_newImagePath!),
-                            height: 200,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        Positioned(
-                          top: AppSpacing.xs,
-                          right: AppSpacing.xs,
-                          child: GestureDetector(
-                            onTap: () => setState(() => _newImagePath = null),
-                            child: Container(
-                              padding: const EdgeInsets.all(AppSpacing.xs),
-                              decoration: const BoxDecoration(
-                                color: Colors.black54,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+              // ── Header ──
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.md,
+                ),
+                child: Row(
+                  children: [
+                    Text('Edit post', style: AppTypography.titleLarge),
+                    const Spacer(),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                      color: AppColors.textSecondary,
                     ),
                   ],
+                ),
+              ),
+              const Divider(color: AppColors.border, height: 1),
 
-                  // ── Existing image with remove checkbox ──
-                  if (_hasExistingImage && _newImagePath == null) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: AppRadius.borderLg,
-                          child: Image.network(
-                            widget.post.image!,
-                            height: 200,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                                  height: 120,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surfaceMuted,
-                                    borderRadius: AppRadius.borderLg,
+              // ── Content ──
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          DoctorAvatar(
+                            photoUrl: user?.profileImage,
+                            firstName: firstName,
+                            size: 44,
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Text(firstName, style: AppTypography.labelLarge),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+
+                      TextField(
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        maxLines: 6,
+                        minLines: 4,
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          filled: false,
+                          hintText: 'Edit your post...',
+                        ),
+                        style: AppTypography.bodyLarge,
+                      ),
+
+                      // ── New image preview ──
+                      if (_newImagePath != null) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: AppRadius.borderLg,
+                              child: Image.file(
+                                File(_newImagePath!),
+                                height: 200,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            Positioned(
+                              top: AppSpacing.xs,
+                              right: AppSpacing.xs,
+                              child: GestureDetector(
+                                onTap: () =>
+                                    setState(() => _newImagePath = null),
+                                child: Container(
+                                  padding: const EdgeInsets.all(AppSpacing.xs),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.black54,
+                                    shape: BoxShape.circle,
                                   ),
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.broken_image_outlined,
-                                      size: 32,
-                                      color: AppColors.textSecondary,
-                                    ),
+                                  child: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                    color: Colors.white,
                                   ),
                                 ),
-                          ),
-                        ),
-                        Positioned(
-                          top: AppSpacing.xs,
-                          right: AppSpacing.xs,
-                          child: GestureDetector(
-                            onTap: () => setState(
-                              () =>
-                                  _removeExistingImage = !_removeExistingImage,
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.all(AppSpacing.xs),
-                              decoration: BoxDecoration(
-                                color: _removeExistingImage
-                                    ? AppColors.error
-                                    : Colors.black54,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                _removeExistingImage
-                                    ? Icons.check_rounded
-                                    : Icons.close_rounded,
-                                size: 18,
-                                color: Colors.white,
                               ),
                             ),
-                          ),
+                          ],
                         ),
                       ],
-                    ),
-                    if (_removeExistingImage)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.xs),
-                        child: Text(
-                          'Image will be removed',
-                          style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.error,
-                          ),
-                        ),
-                      ),
-                  ],
-                ],
-              ),
-            ),
-          ),
 
-          // ── Bottom actions ──
-          Container(
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: AppColors.border)),
-            ),
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: 'Add image',
-                  icon: const Icon(Icons.photo_library_outlined),
-                  color: const Color(0xFF378FE9),
-                  onPressed: (_hasImage) ? null : _pickImage,
+                      // ── Existing image with remove checkbox ──
+                      if (_hasExistingImage && _newImagePath == null) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: AppRadius.borderLg,
+                              child: Image.network(
+                                widget.post.image!,
+                                height: 200,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Container(
+                                      height: 120,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surfaceMuted,
+                                        borderRadius: AppRadius.borderLg,
+                                      ),
+                                      child: Center(
+                                        child: Icon(
+                                          Icons.broken_image_outlined,
+                                          size: 32,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                              ),
+                            ),
+                            Positioned(
+                              top: AppSpacing.xs,
+                              right: AppSpacing.xs,
+                              child: GestureDetector(
+                                onTap: () => setState(
+                                  () => _removeExistingImage =
+                                      !_removeExistingImage,
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.all(AppSpacing.xs),
+                                  decoration: BoxDecoration(
+                                    color: _removeExistingImage
+                                        ? AppColors.error
+                                        : Colors.black54,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    _removeExistingImage
+                                        ? Icons.check_rounded
+                                        : Icons.close_rounded,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_removeExistingImage)
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.xs),
+                            child: Text(
+                              'Image will be removed',
+                              style: AppTypography.bodySmall.copyWith(
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
                 ),
-                IconButton(
-                  tooltip: 'Take photo',
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  color: const Color(0xFF5F9B41),
-                  onPressed: (_hasImage)
-                      ? null
-                      : () async {
-                          final picked = await _imagePicker.pickImage(
-                            source: ImageSource.camera,
-                            maxWidth: 1920,
-                            maxHeight: 1920,
-                            imageQuality: 85,
-                          );
-                          if (picked != null && mounted) {
-                            setState(() => _newImagePath = picked.path);
-                          }
-                        },
+              ),
+
+              // ── Bottom actions ──
+              Container(
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: AppColors.border)),
                 ),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel'),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.sm,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                PrimaryButton(
-                  label: 'Update',
-                  icon: Icons.check_rounded,
-                  isLoading: _isSubmitting,
-                  onPressed: _controller.text.trim().isEmpty ? null : _submit,
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Add image',
+                      icon: const Icon(Icons.photo_library_outlined),
+                      color: const Color(0xFF378FE9),
+                      onPressed: (_hasImage) ? null : _pickImage,
+                    ),
+                    IconButton(
+                      tooltip: 'Take photo',
+                      icon: const Icon(Icons.camera_alt_outlined),
+                      color: const Color(0xFF5F9B41),
+                      onPressed: (_hasImage)
+                          ? null
+                          : () async {
+                              final picked = await _imagePicker.pickImage(
+                                source: ImageSource.camera,
+                                maxWidth: 1920,
+                                maxHeight: 1920,
+                                imageQuality: 85,
+                              );
+                              if (picked != null && mounted) {
+                                setState(() => _newImagePath = picked.path);
+                              }
+                            },
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    PrimaryButton(
+                      label: 'Update',
+                      icon: Icons.check_rounded,
+                      isLoading: _isSubmitting,
+                      onPressed: _controller.text.trim().isEmpty
+                          ? null
+                          : _submit,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

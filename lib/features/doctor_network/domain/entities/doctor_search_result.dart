@@ -10,6 +10,7 @@ import '../../../professional_identity/domain/entities/location.dart';
 /// reflected exactly as the backend reports it and is never computed locally.
 class DoctorSearchResult extends Equatable {
   final String id;
+  final String? userId;
   final String fullName;
   final String firstName;
   final String lastName;
@@ -24,6 +25,7 @@ class DoctorSearchResult extends Equatable {
 
   const DoctorSearchResult({
     required this.id,
+    this.userId,
     required this.fullName,
     required this.firstName,
     required this.lastName,
@@ -40,12 +42,25 @@ class DoctorSearchResult extends Equatable {
   String get displayName =>
       fullName.isNotEmpty ? fullName : '$firstName $lastName'.trim();
 
+  String get fullNameWithTitle =>
+      fullName.startsWith('Dr.') ? fullName : 'Dr. $fullName';
+
+  String get initials {
+    final first = firstName.isNotEmpty ? firstName[0] : '';
+    final last = lastName.isNotEmpty ? lastName[0] : '';
+    final res = '$first$last'.toUpperCase();
+    return res.isNotEmpty
+        ? res
+        : (fullName.isNotEmpty ? fullName[0].toUpperCase() : 'D');
+  }
+
   /// Compact `City, State` label for result rows, when the backend supplies it.
   String? get locationLabel => professionalLocation?.label;
 
   @override
   List<Object?> get props => [
     id,
+    userId,
     fullName,
     firstName,
     lastName,

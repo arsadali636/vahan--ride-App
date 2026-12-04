@@ -124,7 +124,10 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
     }
 
     if (imageBytes != null && imageBytes.isNotEmpty) {
-      final fileName = imageName ?? 'image.jpg';
+      String fileName = imageName ?? 'image.jpg';
+      if (!fileName.contains('.')) {
+        fileName = '$fileName.jpg';
+      }
       final contentType = _guessContentType(fileName);
       formData['image'] = MultipartFile.fromBytes(
         imageBytes,
@@ -132,7 +135,10 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
         contentType: DioMediaType.parse(contentType),
       );
     } else if (imageFile != null) {
-      final fileName = imageName ?? imageFile.path.split('/').last;
+      String fileName = imageName ?? imageFile.path.split('/').last;
+      if (!fileName.contains('.')) {
+        fileName = '$fileName.jpg';
+      }
       final contentType = _guessContentType(fileName);
       if (!kIsWeb) {
         formData['image'] = await MultipartFile.fromFile(
@@ -146,9 +152,18 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
     final data = await apiClient.post(
       ApiEndpoints.feedPosts,
       data: FormData.fromMap(formData),
+      options: Options(contentType: Headers.multipartFormDataContentType),
     );
-    return CreatePostResponseModel.fromJson(
-      (data as Map).cast<String, dynamic>(),
+    if (data is Map) {
+      return CreatePostResponseModel.fromJson(data.cast<String, dynamic>());
+    }
+    return const CreatePostResponseModel(
+      success: true,
+      postId: '',
+      author: '',
+      postType: '',
+      content: '',
+      createdAt: '',
     );
   }
 
@@ -198,10 +213,13 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
   Future<bool> deletePost({required String postId}) async {
     final url = '${ApiEndpoints.deletePost}/$postId/';
     final data = await apiClient.delete(url);
-    final deleteResponse = DeleteResponseModel.fromJson(
-      (data as Map).cast<String, dynamic>(),
-    );
-    return deleteResponse.success;
+    if (data is Map) {
+      final deleteResponse = DeleteResponseModel.fromJson(
+        data.cast<String, dynamic>(),
+      );
+      return deleteResponse.success;
+    }
+    return true;
   }
 
   @override
@@ -221,7 +239,8 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
     final url = '${ApiEndpoints.postComment}/$postId/comments/';
     final data = await apiClient.post(
       url,
-      data: FormData.fromMap({'content': content}),
+      data: {'content': content},
+      options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     return PostCommentResponseModel.fromJson(
       (data as Map).cast<String, dynamic>(),
@@ -236,7 +255,8 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
     final url = '${ApiEndpoints.replyComment}/$commentId/reply/';
     final data = await apiClient.post(
       url,
-      data: FormData.fromMap({'content': content}),
+      data: {'content': content},
+      options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     return ReplyCommentResponseModel.fromJson(
       (data as Map).cast<String, dynamic>(),
@@ -251,7 +271,8 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
     final url = '${ApiEndpoints.editComment}/$commentId/';
     final data = await apiClient.patch(
       url,
-      data: FormData.fromMap({'content': content}),
+      data: {'content': content},
+      options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     return EditCommentResponseModel.fromJson(
       (data as Map).cast<String, dynamic>(),
@@ -262,10 +283,13 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
   Future<bool> deleteComment({required String commentId}) async {
     final url = '${ApiEndpoints.deleteComment}/$commentId/';
     final data = await apiClient.delete(url);
-    final deleteResponse = DeleteResponseModel.fromJson(
-      (data as Map).cast<String, dynamic>(),
-    );
-    return deleteResponse.success;
+    if (data is Map) {
+      final deleteResponse = DeleteResponseModel.fromJson(
+        data.cast<String, dynamic>(),
+      );
+      return deleteResponse.success;
+    }
+    return true;
   }
 
   String _guessContentType(String fileName) {

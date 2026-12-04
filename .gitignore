@@ -51,3 +51,9 @@ cookies.txt
 *.cookies
 *.session
 
+# Android release signing keys and property templates
+key.properties
+*.keystore
+*.jks
+
+

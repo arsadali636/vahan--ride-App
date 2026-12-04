@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:doc_connect_app/core/errors/exceptions.dart';
 import 'package:doc_connect_app/core/errors/failures.dart';
 import 'package:doc_connect_app/features/professional_identity/data/datasources/doctor_profile_remote_data_source.dart';
+import 'package:doc_connect_app/features/professional_identity/data/models/doctor_affiliation_model.dart';
 import 'package:doc_connect_app/features/professional_identity/data/models/doctor_experience_model.dart';
 import 'package:doc_connect_app/features/professional_identity/data/models/doctor_profile_create_model.dart';
 import 'package:doc_connect_app/features/professional_identity/data/models/doctor_profile_response_model.dart';
 import 'package:doc_connect_app/features/professional_identity/data/models/doctor_profile_update_model.dart';
 import 'package:doc_connect_app/features/professional_identity/data/models/doctor_qualification_model.dart';
 import 'package:doc_connect_app/features/professional_identity/data/models/doctor_registration_model.dart';
+import 'package:doc_connect_app/features/professional_identity/data/models/professional_status_model.dart';
 import 'package:doc_connect_app/features/professional_identity/data/repositories/doctor_profile_repository_impl.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/entities/doctor_verification_status.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/entities/location.dart';
@@ -30,6 +32,11 @@ class _FakeDoctorProfileRemoteDataSource
   List<DoctorQualificationModel> qualifications = [];
   List<DoctorRegistrationModel> registrations = [];
   List<DoctorExperienceModel> experiences = [];
+  List<DoctorAffiliationModel> affiliations = [];
+  DoctorAffiliationModel? lastAffiliation;
+  String? lastDeletedAffiliationId;
+  ProfessionalStatusModel? status;
+  Map<String, dynamic>? verificationStatus;
   String? photoFileId;
   ApiException? errorToThrow;
 
@@ -133,6 +140,52 @@ class _FakeDoctorProfileRemoteDataSource
   Future<void> deleteExperience(String experienceId) async {
     lastDeletedExperienceId = experienceId;
     if (errorToThrow != null) throw errorToThrow!;
+  }
+
+  @override
+  Future<List<DoctorAffiliationModel>> listAffiliations() async {
+    if (errorToThrow != null) throw errorToThrow!;
+    return affiliations;
+  }
+
+  @override
+  Future<DoctorAffiliationModel> addAffiliation(
+    DoctorAffiliationModel request,
+  ) async {
+    lastAffiliation = request;
+    if (errorToThrow != null) throw errorToThrow!;
+    return request;
+  }
+
+  @override
+  Future<void> deleteAffiliation(String affiliationId) async {
+    lastDeletedAffiliationId = affiliationId;
+    if (errorToThrow != null) throw errorToThrow!;
+  }
+
+  @override
+  Future<ProfessionalStatusModel> getStatus() async {
+    if (errorToThrow != null) throw errorToThrow!;
+    return status ??
+        const ProfessionalStatusModel(
+          openToOpportunities: true,
+          careerVisibility: 'VERIFIED_HOSPITALS_ONLY',
+        );
+  }
+
+  @override
+  Future<ProfessionalStatusModel> updateStatus(
+    ProfessionalStatusModel request,
+  ) async {
+    status = request;
+    if (errorToThrow != null) throw errorToThrow!;
+    return request;
+  }
+
+  @override
+  Future<Map<String, dynamic>> getVerificationStatus() async {
+    if (errorToThrow != null) throw errorToThrow!;
+    return verificationStatus ?? const {'status': 'VERIFIED'};
   }
 }
 

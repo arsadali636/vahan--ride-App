@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:equatable/equatable.dart';
 
+import '../../domain/entities/feed_category.dart';
+
 sealed class FeedEvent extends Equatable {
   const FeedEvent();
 
@@ -10,7 +12,12 @@ sealed class FeedEvent extends Equatable {
 }
 
 class FeedStarted extends FeedEvent {
-  const FeedStarted();
+  final String? userId;
+
+  const FeedStarted({this.userId});
+
+  @override
+  List<Object?> get props => [userId];
 }
 
 class FeedLoadMoreRequested extends FeedEvent {
@@ -18,15 +25,40 @@ class FeedLoadMoreRequested extends FeedEvent {
 }
 
 class FeedRefreshRequested extends FeedEvent {
-  const FeedRefreshRequested();
+  final String? userId;
+
+  const FeedRefreshRequested({this.userId});
+
+  @override
+  List<Object?> get props => [userId];
+}
+
+class FeedCategoryChanged extends FeedEvent {
+  final FeedCategory category;
+
+  const FeedCategoryChanged(this.category);
+
+  @override
+  List<Object?> get props => [category];
 }
 
 class FeedPostLiked extends FeedEvent {
   final String postId;
+
   const FeedPostLiked(this.postId);
 
   @override
   List<Object?> get props => [postId];
+}
+
+class FeedPostBookmarkToggled extends FeedEvent {
+  final String postId;
+  final String? userId;
+
+  const FeedPostBookmarkToggled(this.postId, {this.userId});
+
+  @override
+  List<Object?> get props => [postId, userId];
 }
 
 class FeedPostEdited extends FeedEvent {

@@ -1,5 +1,6 @@
-class MessagingEntity {
-  final String id;
+import 'conversation.dart';
 
-  const MessagingEntity({required this.id});
-}
+export 'conversation.dart';
+export 'chat_message.dart';
+
+typedef MessagingEntity = Conversation;

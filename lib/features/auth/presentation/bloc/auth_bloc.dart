@@ -74,6 +74,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           AuthAuthenticated(
             user: session.profile,
             profileCreated: session.profileCreated,
+            userRole: session.userRole,
           ),
         );
         _authGate.value = AuthStatus.authenticated;
@@ -172,7 +173,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       userRole: session.userRole,
       profileCreated: session.profileCreated,
     );
-    emit(AuthAuthenticated(user: null, profileCreated: session.profileCreated));
+    emit(
+      AuthAuthenticated(
+        profileCreated: session.profileCreated,
+        userRole: session.userRole,
+      ),
+    );
     _authGate.value = AuthStatus.authenticated;
   }
 

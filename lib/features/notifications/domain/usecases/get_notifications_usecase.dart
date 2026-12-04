@@ -1,4 +1,4 @@
-import '../entities/notifications_entity.dart';
+import '../entities/app_notification.dart';
 import '../repositories/notifications_repository.dart';
 
 class GetNotificationsUseCase {
@@ -6,7 +6,15 @@ class GetNotificationsUseCase {
 
   GetNotificationsUseCase(this.repository);
 
-  Future<NotificationsEntity?> call() async {
-    return await repository.getNotificationsData();
+  Future<NotificationListPage> call({
+    bool? isRead,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    return repository.getNotifications(
+      isRead: isRead,
+      page: page,
+      pageSize: pageSize,
+    );
   }
 }

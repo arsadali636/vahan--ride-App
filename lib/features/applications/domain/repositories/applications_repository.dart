@@ -1,5 +1,9 @@
-import '../entities/applications_entity.dart';
+import '../entities/job_applications_page.dart';
 
 abstract class ApplicationsRepository {
-  Future<ApplicationsEntity?> getApplicationsData();
+  Future<JobApplicationsPage> getMyApplications({
+    String? status,
+    int page = 1,
+    int pageSize = 20,
+  });
 }

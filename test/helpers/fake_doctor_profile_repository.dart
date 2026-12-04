@@ -1,4 +1,6 @@
 import 'package:doc_connect_app/core/errors/failures.dart';
+import 'package:doc_connect_app/features/professional_identity/data/models/professional_status_model.dart';
+import 'package:doc_connect_app/features/professional_identity/domain/entities/doctor_affiliation.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/entities/doctor_experience.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/entities/doctor_profile.dart';
 import 'package:doc_connect_app/features/professional_identity/domain/entities/doctor_qualification.dart';
@@ -23,6 +25,7 @@ class FakeDoctorProfileRepository implements DoctorProfileRepository {
   Failure? listQualificationFailure;
   Failure? listRegistrationFailure;
   Failure? listExperienceFailure;
+  Failure? listAffiliationFailure;
 
   /// When set, profile reads await this delay first (lets tests observe the
   /// transient loading state under fake-async `pump`s).
@@ -35,10 +38,13 @@ class FakeDoctorProfileRepository implements DoctorProfileRepository {
   int addRegistrationCalls = 0;
   int addExperienceCalls = 0;
   int deleteExperienceCalls = 0;
+  int addAffiliationCalls = 0;
+  int deleteAffiliationCalls = 0;
 
   List<DoctorQualification> qualifications = const [];
   List<DoctorRegistration> registrations = const [];
   List<DoctorExperience> experiences = const [];
+  List<DoctorAffiliation> affiliations = const [];
 
   @override
   Future<DoctorProfile> getMyProfile() async {
@@ -80,6 +86,8 @@ class FakeDoctorProfileRepository implements DoctorProfileRepository {
     Location? professionalLocation,
     double? experienceYears,
     bool? openToOpportunities,
+    List<String>? languages,
+    Map<String, dynamic>? careerPreferences,
   }) async {
     if (getFailure != null) throw getFailure!;
     return result;
@@ -178,5 +186,63 @@ class FakeDoctorProfileRepository implements DoctorProfileRepository {
   Future<void> deleteExperience(String experienceId) async {
     deleteExperienceCalls++;
     if (getFailure != null) throw getFailure!;
+  }
+
+  @override
+  Future<List<DoctorAffiliation>> listAffiliations() async {
+    if (listAffiliationFailure != null) throw listAffiliationFailure!;
+    return affiliations;
+  }
+
+  @override
+  Future<DoctorAffiliation> addAffiliation({
+    required String hospitalName,
+    required String role,
+    String? startDate,
+    String? endDate,
+    bool isCurrent = false,
+  }) async {
+    addAffiliationCalls++;
+    if (getFailure != null) throw getFailure!;
+    return DoctorAffiliation(
+      hospitalName: hospitalName,
+      role: role,
+      startDate: startDate,
+      endDate: endDate,
+      isCurrent: isCurrent,
+    );
+  }
+
+  @override
+  Future<void> deleteAffiliation(String affiliationId) async {
+    deleteAffiliationCalls++;
+    if (getFailure != null) throw getFailure!;
+  }
+
+  @override
+  Future<ProfessionalStatusModel> getStatus() async {
+    if (getFailure != null) throw getFailure!;
+    return const ProfessionalStatusModel(
+      openToOpportunities: true,
+      careerVisibility: 'VERIFIED_HOSPITALS_ONLY',
+    );
+  }
+
+  @override
+  Future<ProfessionalStatusModel> updateStatus({
+    bool? openToOpportunities,
+    String? careerVisibility,
+  }) async {
+    if (getFailure != null) throw getFailure!;
+    return ProfessionalStatusModel(
+      openToOpportunities: openToOpportunities,
+      careerVisibility: careerVisibility,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> getVerificationStatus() async {
+    if (getFailure != null) throw getFailure!;
+    return {'status': 'VERIFIED'};
   }
 }

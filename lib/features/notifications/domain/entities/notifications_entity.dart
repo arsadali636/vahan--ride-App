@@ -1,5 +1,5 @@
-class NotificationsEntity {
-  final String id;
+import 'app_notification.dart';
 
-  const NotificationsEntity({required this.id});
-}
+export 'app_notification.dart';
+
+typedef NotificationsEntity = AppNotification;

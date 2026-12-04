@@ -8,6 +8,7 @@ import '../../../../design_system/components/app_error_view.dart';
 import '../../../../design_system/components/app_loader.dart';
 import '../../../../design_system/spacing/app_spacing.dart';
 import '../../../../design_system/typography/app_typography.dart';
+import '../../../professional_identity/presentation/utils/specialty_resolver.dart';
 import '../bloc/doctor_network_bloc.dart';
 import '../bloc/doctor_network_event.dart';
 import '../bloc/doctor_network_state.dart';
@@ -105,7 +106,13 @@ class _DoctorPublicProfileBodyState extends State<_DoctorPublicProfileBody> {
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
                     ),
-                    child: const DoctorNetworkActions(),
+                    child: DoctorNetworkActions(
+                      doctorId: profile.id,
+                      userId: profile.userId,
+                      doctorName: profile.fullName,
+                      headline: profile.headline,
+                      photoUrl: profile.photoFileId,
+                    ),
                   ),
                   if (profile.about != null && profile.about!.isNotEmpty)
                     _SectionCard(title: 'About', child: Text(profile.about!)),
@@ -113,7 +120,13 @@ class _DoctorPublicProfileBodyState extends State<_DoctorPublicProfileBody> {
                       profile.primarySpecializationId!.isNotEmpty)
                     _SectionCard(
                       title: 'Specialization',
-                      child: Text(profile.primarySpecializationId!),
+                      child: Text(
+                        resolveSpecialty(
+                              profile.primarySpecializationId,
+                            ).isNotEmpty
+                            ? resolveSpecialty(profile.primarySpecializationId)
+                            : profile.primarySpecializationId!,
+                      ),
                     ),
                   if (profile.experienceYears > 0)
                     _SectionCard(

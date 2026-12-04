@@ -106,7 +106,30 @@ class _PhotoUploadSectionState extends State<PhotoUploadSection> {
     final profile = widget.profile;
     final pending = _pending;
 
-    return BlocBuilder<DoctorProfileBloc, DoctorProfileState>(
+    return BlocConsumer<DoctorProfileBloc, DoctorProfileState>(
+      listener: (context, state) {
+        if (state.status == DoctorProfileStatus.success && _pending != null) {
+          setState(() => _pending = null);
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Profile photo uploaded successfully!'),
+                backgroundColor: AppColors.success,
+              ),
+            );
+        } else if (state.status == DoctorProfileStatus.failure &&
+            state.failure != null) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(state.failure!.message),
+                backgroundColor: AppColors.error,
+              ),
+            );
+        }
+      },
       builder: (context, state) {
         final uploading = state.isUploadingPhoto;
 
@@ -114,8 +137,12 @@ class _PhotoUploadSectionState extends State<PhotoUploadSection> {
           icon: Icons.account_circle_outlined,
           title: 'Profile photo',
           child: pending != null
-              ? _buildPreview(pending, uploading: uploading)
-              : _buildCurrent(profile, uploading: uploading),
+              ? _buildPreview(
+                  pending,
+                  uploading: uploading,
+                  failureMessage: state.failure?.message,
+                )
+              : _buildCurrent(profile ?? state.profile, uploading: uploading),
         );
       },
     );
@@ -125,6 +152,7 @@ class _PhotoUploadSectionState extends State<PhotoUploadSection> {
     return Row(
       children: [
         DoctorAvatar(
+          photoUrl: profile?.photoFileId,
           firstName: profile?.firstName ?? '?',
           lastName: profile?.lastName,
           size: 64,
@@ -136,8 +164,7 @@ class _PhotoUploadSectionState extends State<PhotoUploadSection> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Photo upload is unavailable on the backend yet — your photo '
-                'file is stored for later use.',
+                'Upload a clear professional photo. Recommended size 1024x1024 (JPEG, PNG).',
                 style: AppTypography.bodySmall.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -156,22 +183,39 @@ class _PhotoUploadSectionState extends State<PhotoUploadSection> {
     );
   }
 
-  Widget _buildPreview(DoctorPhoto photo, {required bool uploading}) {
+  Widget _buildPreview(
+    DoctorPhoto photo, {
+    required bool uploading,
+    String? failureMessage,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 96,
-          height: 96,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceMuted,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Image.memory(
-            Uint8List.fromList(photo.bytes),
-            fit: BoxFit.cover,
-          ),
+        Row(
+          children: [
+            Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.memory(
+                Uint8List.fromList(photo.bytes),
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                'Preview ready. Tap upload to save this photo to your profile.',
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.md),
         Row(
@@ -186,13 +230,53 @@ class _PhotoUploadSectionState extends State<PhotoUploadSection> {
             ),
             const SizedBox(width: AppSpacing.sm),
             OutlineButton(
-              label: 'Retry',
-              icon: Icons.restart_alt,
+              label: 'Change',
+              icon: Icons.edit_outlined,
               isLoading: uploading,
               onPressed: uploading ? null : _chooseSource,
             ),
           ],
         ),
+        if (failureMessage != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.error.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: AppColors.error,
+                  size: 16,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    failureMessage,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: AppColors.error,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: uploading ? null : _upload,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: AppColors.primary,
+                  ),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -1,20 +1,25 @@
 // ignore_for_file: prefer_initializing_formals
 
+import 'package:flutter/painting.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
 import '../../../../core/storage/session_service.dart';
+import '../../domain/entities/doctor_affiliation.dart';
 import '../../domain/entities/doctor_experience.dart';
 import '../../domain/entities/doctor_profile.dart';
 import '../../domain/entities/doctor_qualification.dart';
 import '../../domain/entities/doctor_registration.dart';
+import '../../domain/usecases/add_affiliation_usecase.dart';
 import '../../domain/usecases/add_experience_usecase.dart';
 import '../../domain/usecases/add_qualification_usecase.dart';
 import '../../domain/usecases/add_registration_usecase.dart';
 import '../../domain/usecases/create_doctor_profile_usecase.dart';
+import '../../domain/usecases/delete_affiliation_usecase.dart';
 import '../../domain/usecases/delete_experience_usecase.dart';
 import '../../domain/usecases/delete_qualification_usecase.dart';
 import '../../domain/usecases/get_doctor_profile_usecase.dart';
+import '../../domain/usecases/list_affiliations_usecase.dart';
 import '../../domain/usecases/list_experiences_usecase.dart';
 import '../../domain/usecases/list_qualifications_usecase.dart';
 import '../../domain/usecases/list_registrations_usecase.dart';
@@ -44,6 +49,9 @@ class DoctorProfileBloc extends Bloc<DoctorProfileEvent, DoctorProfileState> {
     required ListExperiences listExperiences,
     required AddExperience addExperience,
     required DeleteExperience deleteExperience,
+    required ListAffiliations listAffiliations,
+    required AddAffiliation addAffiliation,
+    required DeleteAffiliation deleteAffiliation,
   }) : _sessionService = sessionService,
        _getDoctorProfile = getDoctorProfile,
        _createDoctorProfile = createDoctorProfile,
@@ -57,6 +65,9 @@ class DoctorProfileBloc extends Bloc<DoctorProfileEvent, DoctorProfileState> {
        _listExperiences = listExperiences,
        _addExperience = addExperience,
        _deleteExperience = deleteExperience,
+       _listAffiliations = listAffiliations,
+       _addAffiliation = addAffiliation,
+       _deleteAffiliation = deleteAffiliation,
        super(const DoctorProfileState()) {
     on<DoctorProfileLoadRequested>(_onLoadRequested);
     on<DoctorProfileRefreshRequested>(_onRefreshRequested);
@@ -68,6 +79,8 @@ class DoctorProfileBloc extends Bloc<DoctorProfileEvent, DoctorProfileState> {
     on<AddRegistrationRequested>(_onAddRegistrationRequested);
     on<AddExperienceRequested>(_onAddExperienceRequested);
     on<DeleteExperienceRequested>(_onDeleteExperienceRequested);
+    on<AddAffiliationRequested>(_onAddAffiliationRequested);
+    on<DeleteAffiliationRequested>(_onDeleteAffiliationRequested);
   }
 
   final SessionService _sessionService;
@@ -83,6 +96,9 @@ class DoctorProfileBloc extends Bloc<DoctorProfileEvent, DoctorProfileState> {
   final ListExperiences _listExperiences;
   final AddExperience _addExperience;
   final DeleteExperience _deleteExperience;
+  final ListAffiliations _listAffiliations;
+  final AddAffiliation _addAffiliation;
+  final DeleteAffiliation _deleteAffiliation;
 
   Future<void> _onLoadRequested(
     DoctorProfileLoadRequested event,
@@ -144,6 +160,7 @@ class DoctorProfileBloc extends Bloc<DoctorProfileEvent, DoctorProfileState> {
     final qualifications = await _safeGetQualifications();
     final registrations = await _safeGetRegistrations();
     final experiences = await _safeGetExperiences();
+    final affiliations = await _safeGetAffiliations();
 
     emit(
       state.copyWith(
@@ -152,6 +169,7 @@ class DoctorProfileBloc extends Bloc<DoctorProfileEvent, DoctorProfileState> {
         qualifications: qualifications,
         registrations: registrations,
         experiences: experiences,
+        affiliations: affiliations,
         message: null,
       ),
     );
@@ -179,6 +197,7 @@ class DoctorProfileBloc extends Bloc<DoctorProfileEvent, DoctorProfileState> {
       final qualifications = await _safeGetQualifications();
       final registrations = await _safeGetRegistrations();
       final experiences = await _safeGetExperiences();
+      final affiliations = await _safeGetAffiliations();
       emit(
         state.copyWith(
           profile: profile,
@@ -187,6 +206,7 @@ class DoctorProfileBloc extends Bloc<DoctorProfileEvent, DoctorProfileState> {
           qualifications: qualifications,
           registrations: registrations,
           experiences: experiences,
+          affiliations: affiliations,
           message: 'Profile created',
           clearFailure: true,
         ),
@@ -251,16 +271,26 @@ class DoctorProfileBloc extends Bloc<DoctorProfileEvent, DoctorProfileState> {
       ),
     );
     try {
-      await _uploadProfilePhoto(
+      final fileId = await _uploadProfilePhoto(
         bytes: event.photo.bytes,
         filename: event.photo.filename,
         contentType: event.photo.contentType,
       );
+      // Invalidate image cache so old photo does not remain visible
+      try {
+        PaintingBinding.instance.imageCache.clear();
+        PaintingBinding.instance.imageCache.clearLiveImages();
+      } catch (_) {
+        // PaintingBinding may not be initialized in non-widget unit tests.
+      }
+
       // Refresh so the photo file id reflects on the profile.
       final profile = await _getDoctorProfile();
       emit(
         state.copyWith(
-          profile: profile,
+          profile: profile.photoFileId != null || fileId == null
+              ? profile
+              : profile.copyWith(photoFileId: fileId),
           status: DoctorProfileStatus.success,
           message: 'Photo uploaded',
           clearFailure: true,
@@ -425,6 +455,64 @@ class DoctorProfileBloc extends Bloc<DoctorProfileEvent, DoctorProfileState> {
     }
   }
 
+  Future<void> _onAddAffiliationRequested(
+    AddAffiliationRequested event,
+    Emitter<DoctorProfileState> emit,
+  ) async {
+    try {
+      await _addAffiliation(
+        hospitalName: event.hospitalName,
+        role: event.role,
+        startDate: event.startDate,
+        endDate: event.endDate,
+        isCurrent: event.isCurrent,
+      );
+      final affiliations = await _safeGetAffiliations();
+      emit(
+        state.copyWith(
+          affiliations: affiliations,
+          status: DoctorProfileStatus.success,
+          message: 'Hospital affiliation added',
+          clearFailure: true,
+        ),
+      );
+    } on Failure catch (e) {
+      emit(
+        state.copyWith(
+          status: DoctorProfileStatus.failure,
+          failure: e,
+          message: null,
+        ),
+      );
+    }
+  }
+
+  Future<void> _onDeleteAffiliationRequested(
+    DeleteAffiliationRequested event,
+    Emitter<DoctorProfileState> emit,
+  ) async {
+    try {
+      await _deleteAffiliation(event.affiliationId);
+      final affiliations = await _safeGetAffiliations();
+      emit(
+        state.copyWith(
+          affiliations: affiliations,
+          status: DoctorProfileStatus.success,
+          message: 'Affiliation removed',
+          clearFailure: true,
+        ),
+      );
+    } on Failure catch (e) {
+      emit(
+        state.copyWith(
+          status: DoctorProfileStatus.failure,
+          failure: e,
+          message: null,
+        ),
+      );
+    }
+  }
+
   /// Sub-resource reads degrade to empty lists (a failure on one resource must
   /// not blank the whole screen).
   Future<List<DoctorQualification>> _safeGetQualifications() async {
@@ -446,6 +534,14 @@ class DoctorProfileBloc extends Bloc<DoctorProfileEvent, DoctorProfileState> {
   Future<List<DoctorExperience>> _safeGetExperiences() async {
     try {
       return await _listExperiences();
+    } on Failure {
+      return const [];
+    }
+  }
+
+  Future<List<DoctorAffiliation>> _safeGetAffiliations() async {
+    try {
+      return await _listAffiliations();
     } on Failure {
       return const [];
     }

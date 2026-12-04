@@ -8,8 +8,8 @@ import '../../../../design_system/typography/app_typography.dart';
 import '../../domain/entities/doctor_profile.dart';
 import 'verification_status_chip.dart';
 
-/// Display header for a doctor profile: avatar, display name, verification
-/// chip and headline on a soft tinted hero surface.
+/// Clean display header for a doctor profile: avatar, display name, verification
+/// chip and headline on a crisp white surface with subtle border (no gradients).
 class ProfileHeader extends StatelessWidget {
   final DoctorProfile profile;
 
@@ -18,21 +18,16 @@ class ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? [primary.withValues(alpha: 0.28), AppColors.surfaceDark]
-              : [primary.withValues(alpha: 0.10), AppColors.surface],
-        ),
+        color: isDark ? AppColors.surfaceDark : AppColors.surface,
         borderRadius: AppRadius.borderXl,
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        border: Border.all(
+          color: isDark ? AppColors.borderStrong : AppColors.border,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -40,7 +35,8 @@ class ProfileHeader extends StatelessWidget {
           DoctorAvatar(
             firstName: profile.firstName,
             lastName: profile.lastName,
-            size: 84,
+            photoUrl: profile.photoFileId,
+            size: 80,
             verified: profile.isVerified,
           ),
           const SizedBox(width: AppSpacing.lg),
@@ -48,15 +44,30 @@ class ProfileHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(profile.displayName, style: AppTypography.headingMedium),
-                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        profile.displayName,
+                        style: AppTypography.headingMedium,
+                      ),
+                    ),
+                    if (profile.isVerified)
+                      const Icon(
+                        Icons.verified,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
                 VerificationStatusChip(status: profile.verificationStatus),
                 if (profile.headline != null &&
                     profile.headline!.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     profile.headline!,
-                    style: AppTypography.bodyLarge.copyWith(
+                    style: AppTypography.bodyMedium.copyWith(
                       color: AppColors.textSecondary,
                     ),
                   ),
