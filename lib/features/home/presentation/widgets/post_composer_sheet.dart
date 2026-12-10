@@ -102,7 +102,6 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
   @override
   void initState() {
     super.initState();
-    _controller.addListener(_onTextChanged);
     _focusNode.requestFocus();
 
     if (widget.composerBloc != null) {
@@ -118,17 +117,12 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
 
   @override
   void dispose() {
-    _controller.removeListener(_onTextChanged);
     _controller.dispose();
     _focusNode.dispose();
     if (_createdLocalBloc) {
       _composerBloc.close();
     }
     super.dispose();
-  }
-
-  void _onTextChanged() {
-    setState(() {});
   }
 
   UserModel? get _user {
@@ -320,7 +314,6 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
     final user = _user;
     final firstName = user?.firstName ?? 'Doctor';
     final lastName = user?.lastName;
-    final hasContent = _controller.text.trim().isNotEmpty;
 
     return BlocConsumer<PostComposerBloc, PostComposerState>(
       listenWhen: (prev, curr) => curr.status != prev.status,
@@ -496,44 +489,52 @@ class _PostComposerSheetState extends State<PostComposerSheet> {
                     const SizedBox(width: AppSpacing.sm),
 
                     // Post Button (LinkedIn pill style)
-                    ElevatedButton(
-                      onPressed: (hasContent && !isSubmitting) ? _submit : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: hasContent
-                            ? AppColors.primary
-                            : const Color(0xFFE5E7EB),
-                        foregroundColor: hasContent
-                            ? Colors.white
-                            : AppColors.textDisabled,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 8,
-                        ),
-                        minimumSize: const Size(60, 34),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      ),
-                      child: isSubmitting
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              'Post',
-                              style: AppTypography.labelLarge.copyWith(
-                                color: hasContent
-                                    ? Colors.white
-                                    : AppColors.textDisabled,
-                                fontWeight: AppTypography.wBold,
-                                fontSize: 14,
-                              ),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _controller,
+                      builder: (context, value, _) {
+                        final hasContent = value.text.trim().isNotEmpty;
+                        return ElevatedButton(
+                          onPressed: (hasContent && !isSubmitting)
+                              ? _submit
+                              : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: hasContent
+                                ? AppColors.primary
+                                : const Color(0xFFE5E7EB),
+                            foregroundColor: hasContent
+                                ? Colors.white
+                                : AppColors.textDisabled,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 8,
                             ),
+                            minimumSize: const Size(60, 34),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                          ),
+                          child: isSubmitting
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(
+                                  'Post',
+                                  style: AppTypography.labelLarge.copyWith(
+                                    color: hasContent
+                                        ? Colors.white
+                                        : AppColors.textDisabled,
+                                    fontWeight: AppTypography.wBold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                        );
+                      },
                     ),
                   ],
                 ),

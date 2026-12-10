@@ -2,7 +2,10 @@
 
 import 'package:dio/dio.dart';
 
+import '../../constants/api_constants.dart';
 import '../../constants/api_endpoints.dart';
+import '../../errors/exceptions.dart';
+import '../../errors/failures.dart';
 import '../../storage/session_service.dart';
 import '../network_info.dart';
 
@@ -67,6 +70,11 @@ class RefreshTokenInterceptor extends Interceptor {
     final statusCode = err.response?.statusCode;
     if (statusCode != 401) return false;
 
+    // Never refresh for explicitly public endpoints (e.g. login/register/OTP).
+    if (err.requestOptions.extra[ApiConstants.requiresAuthExtraKey] == false) {
+      return false;
+    }
+
     // Never refresh in response to a failure of the refresh request itself.
     if (err.requestOptions.path == ApiEndpoints.authRefresh) return false;
 
@@ -100,10 +108,29 @@ class RefreshTokenInterceptor extends Interceptor {
       }
       await _sessionService.saveTokens(newPair);
       return newPair;
-    } catch (_) {
-      await _expireSession();
+    } catch (error) {
+      if (_isAuthRejection(error)) {
+        await _expireSession();
+      }
       return null;
     }
+  }
+
+  bool _isAuthRejection(Object error) {
+    if (error is UnauthorizedFailure ||
+        error is ForbiddenFailure ||
+        error is ValidationFailure ||
+        error is UnauthorizedException ||
+        error is ForbiddenException ||
+        error is BadRequestException ||
+        error is ValidationException) {
+      return true;
+    }
+    if (error is DioException) {
+      final status = error.response?.statusCode;
+      return status == 400 || status == 401 || status == 403 || status == 422;
+    }
+    return false;
   }
 
   /// Clears the persisted session and notifies the app (AuthBloc → redirect
@@ -114,7 +141,13 @@ class RefreshTokenInterceptor extends Interceptor {
   }
 
   Future<Response<dynamic>> _retry(RequestOptions requestOptions) async {
-    final options = requestOptions..extra[_kRetryKey] = true;
+    final retryData = requestOptions.data is FormData
+        ? (requestOptions.data as FormData).clone()
+        : requestOptions.data;
+    final options = requestOptions.copyWith(
+      data: retryData,
+      extra: {...requestOptions.extra, _kRetryKey: true},
+    );
     return _dio.fetch<dynamic>(options);
   }
 }

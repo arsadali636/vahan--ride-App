@@ -112,13 +112,17 @@ class _HomePageState extends State<HomePage> {
                 ? DependencyInjection.instance<ToggleBookmarkPost>()
                 : null,
           );
-    _feedBloc.add(const FeedStarted());
+    final authState = context.readOrNull<AuthBloc>()?.state;
+    final currentUserId =
+        authState is AuthAuthenticated ? authState.user?.id : null;
+    _feedBloc.add(FeedStarted(userId: currentUserId));
   }
 
   @override
   void dispose() {
     _homeBloc.close();
     _feedBloc.close();
+    _profileBloc?.close();
     _hospitalBloc?.close();
     super.dispose();
   }
@@ -173,11 +177,13 @@ class _HomePageState extends State<HomePage> {
                     unreadMessages: unreadMessages,
                     onNotificationsTap: () async {
                       await context.push(AppRouter.notificationsRoute);
-                      _homeBloc.add(const HomeStarted());
+                      if (!mounted) return;
+                      _homeBloc.add(const HomeRefreshRequested());
                     },
                     onMessagesTap: () async {
                       await context.push(AppRouter.messagesRoute);
-                      _homeBloc.add(const HomeStarted());
+                      if (!mounted) return;
+                      _homeBloc.add(const HomeRefreshRequested());
                     },
                   )
                 : null,

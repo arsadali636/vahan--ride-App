@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:doc_connect_app/core/constants/api_constants.dart';
+import 'package:doc_connect_app/core/errors/failures.dart';
 import 'package:doc_connect_app/core/network/interceptors/auth_interceptor.dart';
 import 'package:doc_connect_app/core/network/interceptors/refresh_token_interceptor.dart';
 import 'package:doc_connect_app/core/storage/session_service.dart';
@@ -183,5 +185,53 @@ void main() {
 
     expect(adapter.refreshCalls, 0);
     expect(session.session, isNull);
+  });
+
+  test('does not refresh for public endpoints returning 401', () async {
+    dio = Dio(BaseOptions(baseUrl: 'http://test'))
+      ..httpClientAdapter = adapter
+      ..interceptors.add(buildInterceptor());
+
+    await expectLater(
+      dio.get(
+        '/public-login',
+        options: Options(extra: {ApiConstants.requiresAuthExtraKey: false}),
+      ),
+      throwsA(isA<DioException>()),
+    );
+
+    expect(adapter.refreshCalls, 0);
+    expect(adapter.protectedCalls, 1);
+    expect(session.session, isNotNull);
+  });
+
+  test('does not expire session on transient ServerFailure during refresh', () async {
+    var expiredNotified = false;
+    dio = Dio(BaseOptions(baseUrl: 'http://test'))
+      ..httpClientAdapter = adapter
+      ..interceptors.add(
+        RefreshTokenInterceptor(
+          dio: dio,
+          sessionService: session,
+          refreshHandler: (_) async => throw const ServerFailure('503'),
+          onSessionExpired: () async => expiredNotified = true,
+        ),
+      );
+
+    await expectLater(dio.get('/protected'), throwsA(isA<DioException>()));
+
+    expect(session.session, isNotNull);
+    expect(expiredNotified, isFalse);
+  });
+
+  test('retries multipart FormData request on 401 without finalized error', () async {
+    dio.interceptors.addAll([AuthInterceptor(session), buildInterceptor()]);
+
+    final formData = FormData.fromMap({'content': 'Clinical case'});
+    final response = await dio.post<dynamic>('/protected', data: formData);
+
+    expect(response.statusCode, 200);
+    expect(adapter.refreshCalls, 1);
+    expect(adapter.protectedCalls, 2);
   });
 }

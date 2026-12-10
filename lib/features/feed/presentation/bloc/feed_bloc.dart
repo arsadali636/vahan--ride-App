@@ -1,7 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
-import '../../domain/entities/feed_post.dart';
 import '../../domain/usecases/bookmark_usecases.dart';
 import '../../domain/usecases/get_feed_posts_usecase.dart';
 import '../../domain/usecases/post_management_usecases.dart';
@@ -17,8 +16,7 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     required this.deletePost,
     this.getBookmarkedPostIds,
     this.toggleBookmarkPost,
-  }) : _currentPosts = [],
-       super(const FeedState()) {
+  }) : super(const FeedState()) {
     on<FeedStarted>(_onStarted);
     on<FeedLoadMoreRequested>(_onLoadMoreRequested);
     on<FeedRefreshRequested>(_onRefreshRequested);
@@ -38,8 +36,6 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
   final DeletePost deletePost;
   final GetBookmarkedPostIds? getBookmarkedPostIds;
   final ToggleBookmarkPost? toggleBookmarkPost;
-
-  final List<FeedPost> _currentPosts;
 
   Future<void> _onStarted(FeedStarted event, Emitter<FeedState> emit) async {
     emit(state.copyWith(status: FeedStatus.loading, clearError: true));
@@ -166,22 +162,23 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
         removeImage: event.removeImage,
         imageFile: event.imageFile,
       );
-      final index = _currentPosts.indexWhere((p) => p.id == event.postId);
-      if (index != -1) {
-        final updatedPost = _currentPosts[index].copyWith(
+      final updatedPosts = state.posts.map((post) {
+        if (post.id != event.postId) return post;
+        return post.copyWith(
           content: result.content,
-          image: result.image ?? _currentPosts[index].image,
+          image: result.image,
+          clearImage: event.removeImage && result.image == null,
         );
-        _currentPosts[index] = updatedPost;
-      }
+      }).toList();
       emit(
         state.copyWith(
-          status: FeedStatus.loaded,
-          posts: List.unmodifiable(_currentPosts),
+          status: updatedPosts.isEmpty ? FeedStatus.empty : FeedStatus.loaded,
+          posts: List.unmodifiable(updatedPosts),
+          clearError: true,
         ),
       );
     } on Failure catch (e) {
-      emit(state.copyWith(error: e, clearError: true));
+      emit(state.copyWith(error: e));
     }
   }
 
@@ -191,11 +188,12 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
   ) async {
     try {
       await deletePost(postId: event.postId);
-      _currentPosts.removeWhere((p) => p.id == event.postId);
+      final updatedPosts =
+          state.posts.where((p) => p.id != event.postId).toList();
       emit(
         state.copyWith(
-          status: _currentPosts.isEmpty ? FeedStatus.empty : FeedStatus.loaded,
-          posts: List.unmodifiable(_currentPosts),
+          status: updatedPosts.isEmpty ? FeedStatus.empty : FeedStatus.loaded,
+          posts: List.unmodifiable(updatedPosts),
           clearError: true,
         ),
       );
@@ -207,19 +205,12 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
   Future<void> _fetchPage(Emitter<FeedState> emit, {required int page}) async {
     try {
       final posts = await getFeedPosts(page: page, pageSize: _pageSize);
-      final isFirstPage = page == 1;
-      if (isFirstPage) {
-        _currentPosts
-          ..clear()
-          ..addAll(posts);
-      } else {
-        _currentPosts.addAll(posts);
-      }
+      final updatedPosts = page == 1 ? posts : [...state.posts, ...posts];
 
       emit(
         state.copyWith(
-          status: _currentPosts.isEmpty ? FeedStatus.empty : FeedStatus.loaded,
-          posts: List.unmodifiable(_currentPosts),
+          status: updatedPosts.isEmpty ? FeedStatus.empty : FeedStatus.loaded,
+          posts: List.unmodifiable(updatedPosts),
           page: page,
           hasMore: getFeedPosts.hasMore,
           clearError: true,

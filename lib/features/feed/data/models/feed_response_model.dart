@@ -23,8 +23,8 @@ class FeedResponseModel extends Equatable {
           .whereType<Map>()
           .map((e) => FeedPostModel.fromJson(e.cast<String, dynamic>()))
           .toList(),
-      page: json['page'] as int? ?? 1,
-      pageSize: json['page_size'] as int? ?? 10,
+      page: (json['page'] as num?)?.toInt() ?? 1,
+      pageSize: (json['page_size'] as num?)?.toInt() ?? 10,
       hasMore: json['has_more'] as bool? ?? false,
     );
   }

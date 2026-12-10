@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/models/user_model.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/utils/share_helper.dart';
 import '../../../../core/utils/url_utils.dart';
 import '../../../../design_system/colors/app_colors.dart';
@@ -404,7 +405,7 @@ class _FeedPostCardState extends State<FeedPostCard> {
                       Row(
                         children: [
                           Text(
-                            _formatTimeAgo(post.createdAt),
+                            DateFormatter.formatTimeAgo(post.createdAt),
                             style: AppTypography.labelSmall.copyWith(
                               color: AppColors.textDisabled,
                               fontSize: 11,
@@ -647,6 +648,7 @@ class _PostImageWidget extends StatelessWidget {
           bytes,
           width: double.infinity,
           fit: BoxFit.cover,
+          gaplessPlayback: true,
           errorBuilder: (_, _, _) => _errorFallback(),
         );
       } catch (_) {
@@ -659,6 +661,7 @@ class _PostImageWidget extends StatelessWidget {
       height: 240,
       width: double.infinity,
       fit: BoxFit.cover,
+      gaplessPlayback: true,
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
         return Container(
@@ -744,35 +747,5 @@ class _PostActionButton extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-String _formatTimeAgo(String isoString) {
-  if (isoString.isEmpty) return '';
-  try {
-    final date = DateTime.parse(isoString);
-    final now = DateTime.now();
-    final diff = now.difference(date);
-    if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m';
-    if (diff.inHours < 24) return '${diff.inHours}h';
-    if (diff.inDays < 7) return '${diff.inDays}d';
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${months[date.month - 1]} ${date.day}';
-  } catch (_) {
-    return isoString;
   }
 }

@@ -1,10 +1,13 @@
 // ignore_for_file: unused_field
 
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../app/dependency_injection.dart';
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../../../design_system/components/doctor_avatar.dart';
 import '../../../../design_system/colors/app_colors.dart';
 import '../../../../design_system/radius/app_radius.dart';
@@ -55,16 +58,10 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
     super.initState();
     _commentBloc = DependencyInjection.instance<CommentBloc>()
       ..add(CommentStarted(postId: widget.post.id));
-    _commentController.addListener(_onCommentTextChanged);
-  }
-
-  void _onCommentTextChanged() {
-    setState(() {});
   }
 
   @override
   void dispose() {
-    _commentController.removeListener(_onCommentTextChanged);
     _commentController.dispose();
     _commentFocusNode.dispose();
     _commentBloc.close();
@@ -221,15 +218,32 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
             context.read<CommentBloc>().add(const CommentClearedError());
           }
         },
-        child: Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.9,
-          ),
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          ),
-          child: SafeArea(
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            child: Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.9,
+              ),
+              decoration: BoxDecoration(
+                color: (Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.surfaceDark
+                        : Colors.white)
+                    .withValues(alpha: 0.88),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
+                border: Border(
+                  top: BorderSide(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : Colors.white.withValues(alpha: 0.75),
+                    width: 1.2,
+                  ),
+                ),
+              ),
+              child: SafeArea(
             top: false,
             child: Padding(
               padding: EdgeInsets.only(
@@ -398,17 +412,26 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
                     ),
                   ),
 
-                  // ── Comment input ──
-                  Container(
-                    decoration: const BoxDecoration(
-                      border: Border(top: BorderSide(color: AppColors.border)),
-                    ),
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                    ),
+                  // ── Comment input (frosted blur dock) ──
+                  ClipRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: (Theme.of(context).brightness == Brightness.dark
+                                  ? AppColors.surfaceDark
+                                  : Colors.white)
+                              .withValues(alpha: 0.88),
+                          border: const Border(
+                            top: BorderSide(color: AppColors.border),
+                          ),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.sm,
+                          AppSpacing.md,
+                          AppSpacing.sm,
+                        ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -491,29 +514,31 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
                               builder: (context, state) {
                                 final isSubmitting =
                                     state.status == CommentStatus.submitting;
-                                return IconButton(
-                                  onPressed:
-                                      isSubmitting ||
-                                          _commentController.text.trim().isEmpty
-                                      ? null
-                                      : _submitComment,
-                                  icon: isSubmitting
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : Icon(
-                                          Icons.send_rounded,
-                                          color:
-                                              _commentController.text
-                                                  .trim()
-                                                  .isEmpty
-                                              ? AppColors.textDisabled
-                                              : AppColors.primary,
-                                        ),
+                                return ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: _commentController,
+                                  builder: (context, value, _) {
+                                    final hasText =
+                                        value.text.trim().isNotEmpty;
+                                    return IconButton(
+                                      onPressed: isSubmitting || !hasText
+                                          ? null
+                                          : _submitComment,
+                                      icon: isSubmitting
+                                          ? const SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : Icon(
+                                              Icons.send_rounded,
+                                              color: hasText
+                                                  ? AppColors.primary
+                                                  : AppColors.textDisabled,
+                                            ),
+                                    );
+                                  },
                                 );
                               },
                             ),
@@ -522,10 +547,14 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
                       ],
                     ),
                   ),
+                ),
+              ),
                 ],
               ),
             ),
           ),
+        ),
+      ),
         ),
       ),
     );
@@ -570,7 +599,7 @@ class _PostHeader extends StatelessWidget {
                     Text(post.headline, style: AppTypography.bodySmall),
                     const SizedBox(height: AppSpacing.xxs),
                     Text(
-                      _formatTimeAgo(post.createdAt),
+                      DateFormatter.formatTimeAgo(post.createdAt),
                       style: AppTypography.labelSmall.copyWith(
                         color: AppColors.textDisabled,
                       ),
@@ -708,7 +737,7 @@ class _CommentTile extends StatelessWidget {
                         ),
                         const SizedBox(width: AppSpacing.xs),
                         Text(
-                          _formatTimeAgo(comment.createdAt),
+                          DateFormatter.formatTimeAgo(comment.createdAt),
                           style: AppTypography.labelSmall.copyWith(
                             color: AppColors.textDisabled,
                           ),
@@ -794,7 +823,7 @@ class _CommentTile extends StatelessWidget {
                                   ),
                                   const SizedBox(width: AppSpacing.xs),
                                   Text(
-                                    _formatTimeAgo(reply.createdAt),
+                                    DateFormatter.formatTimeAgo(reply.createdAt),
                                     style: AppTypography.labelSmall.copyWith(
                                       color: AppColors.textDisabled,
                                       fontSize: 10,
@@ -931,35 +960,5 @@ class _PostDetailImage extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-String _formatTimeAgo(String isoString) {
-  if (isoString.isEmpty) return '';
-  try {
-    final date = DateTime.parse(isoString);
-    final now = DateTime.now();
-    final diff = now.difference(date);
-    if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m';
-    if (diff.inHours < 24) return '${diff.inHours}h';
-    if (diff.inDays < 7) return '${diff.inDays}d';
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${months[date.month - 1]} ${date.day}';
-  } catch (_) {
-    return isoString;
   }
 }

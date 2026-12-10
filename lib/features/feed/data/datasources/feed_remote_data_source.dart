@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/api/api_client.dart';
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/errors/exceptions.dart';
 import '../models/create_post_response_model.dart';
 import '../models/delete_response_model.dart';
 import '../models/edit_comment_response_model.dart';
@@ -154,16 +155,8 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
       data: FormData.fromMap(formData),
       options: Options(contentType: Headers.multipartFormDataContentType),
     );
-    if (data is Map) {
-      return CreatePostResponseModel.fromJson(data.cast<String, dynamic>());
-    }
-    return const CreatePostResponseModel(
-      success: true,
-      postId: '',
-      author: '',
-      postType: '',
-      content: '',
-      createdAt: '',
+    return CreatePostResponseModel.fromJson(
+      _requireMap(data, 'create post'),
     );
   }
 
@@ -174,7 +167,7 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
       data: <String, dynamic>{},
     );
     return LikePostResponseModel.fromJson(
-      (data as Map).cast<String, dynamic>(),
+      _requireMap(data, 'like post'),
     );
   }
 
@@ -205,7 +198,7 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
     }
     final data = await apiClient.patch(url, data: formData);
     return EditPostResponseModel.fromJson(
-      (data as Map).cast<String, dynamic>(),
+      _requireMap(data, 'edit post'),
     );
   }
 
@@ -213,6 +206,7 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
   Future<bool> deletePost({required String postId}) async {
     final url = '${ApiEndpoints.deletePost}/$postId/';
     final data = await apiClient.delete(url);
+    if (data == null) return true;
     if (data is Map) {
       final deleteResponse = DeleteResponseModel.fromJson(
         data.cast<String, dynamic>(),
@@ -227,7 +221,7 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
     final url = '${ApiEndpoints.getComments}/$postId/comments/';
     final data = await apiClient.get(url);
     return GetCommentsResponseModel.fromJson(
-      (data as Map).cast<String, dynamic>(),
+      _requireMap(data, 'load comments'),
     );
   }
 
@@ -243,7 +237,7 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     return PostCommentResponseModel.fromJson(
-      (data as Map).cast<String, dynamic>(),
+      _requireMap(data, 'post comment'),
     );
   }
 
@@ -259,7 +253,7 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     return ReplyCommentResponseModel.fromJson(
-      (data as Map).cast<String, dynamic>(),
+      _requireMap(data, 'reply to comment'),
     );
   }
 
@@ -275,7 +269,7 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     return EditCommentResponseModel.fromJson(
-      (data as Map).cast<String, dynamic>(),
+      _requireMap(data, 'edit comment'),
     );
   }
 
@@ -283,6 +277,7 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
   Future<bool> deleteComment({required String commentId}) async {
     final url = '${ApiEndpoints.deleteComment}/$commentId/';
     final data = await apiClient.delete(url);
+    if (data == null) return true;
     if (data is Map) {
       final deleteResponse = DeleteResponseModel.fromJson(
         data.cast<String, dynamic>(),
@@ -290,6 +285,17 @@ class FeedRemoteDataSourceImpl implements FeedRemoteDataSource {
       return deleteResponse.success;
     }
     return true;
+  }
+
+  Map<String, dynamic> _requireMap(dynamic data, String operation) {
+    if (data is Map) return data.cast<String, dynamic>();
+    if (data is String && data.trim().startsWith('{')) {
+      final decoded = jsonDecode(data);
+      if (decoded is Map) return decoded.cast<String, dynamic>();
+    }
+    throw UnexpectedException(
+      message: 'Unexpected response format while attempting to $operation.',
+    );
   }
 
   String _guessContentType(String fileName) {

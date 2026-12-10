@@ -210,5 +210,40 @@ void main() {
         ),
       );
     });
+
+    test('FeedPostLiked is preserved across subsequent FeedPostEdited', () async {
+      bloc.add(const FeedStarted());
+      await expectLater(
+        bloc.stream,
+        emitsThrough(predicate<FeedState>((s) => s.status == FeedStatus.loaded)),
+      );
+
+      final firstPost = bloc.state.posts.first;
+      final initialLiked = firstPost.liked;
+
+      bloc.add(FeedPostLiked(firstPost.id));
+      await expectLater(
+        bloc.stream,
+        emitsThrough(
+          predicate<FeedState>(
+            (s) => s.posts.firstWhere((p) => p.id == firstPost.id).liked != initialLiked,
+          ),
+        ),
+      );
+
+      bloc.add(FeedPostEdited(postId: firstPost.id, content: 'Updated content'));
+      await expectLater(
+        bloc.stream,
+        emitsThrough(
+          predicate<FeedState>(
+            (s) {
+              final updated = s.posts.firstWhere((p) => p.id == firstPost.id);
+              return updated.content == 'Updated content' &&
+                  updated.liked != initialLiked;
+            },
+          ),
+        ),
+      );
+    });
   });
 }

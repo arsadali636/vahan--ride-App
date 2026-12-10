@@ -323,4 +323,20 @@ void main() {
     expect(mockDeleteComment.lastCommentId, 'c-mine');
     expect(find.text('Comment to be deleted'), findsNothing);
   });
+
+  testWidgets('renders frosted comment blur UI with BackdropFilter', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestApp());
+    await tester.tap(find.text('Open Comments'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(PostDetailSheet),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsWidgets,
+    );
+  });
 }

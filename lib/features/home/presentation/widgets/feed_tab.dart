@@ -213,7 +213,9 @@ class _FeedTabViewState extends State<_FeedTabView> {
                               feedState.error?.message ??
                               'Failed to load professional feed.',
                           onRetry: () {
-                            context.read<HomeBloc>().add(const HomeStarted());
+                            context.read<HomeBloc>().add(
+                              const HomeRefreshRequested(),
+                            );
                             context.read<FeedBloc>().add(
                               FeedStarted(userId: currentUser?.id),
                             );
@@ -347,6 +349,7 @@ class _FeedTabViewState extends State<_FeedTabView> {
                               isScrollControlled: true,
                               wrapInScrollView: false,
                               showDragHandle: false,
+                              blurBackdrop: true,
                               backgroundColor: Colors.transparent,
                               child: PostDetailSheet(
                                 post: post,
